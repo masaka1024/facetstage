@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FacetStage.Exchange" />
+    <InternalsVisibleTo Include="FacetStage.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FacetStage.Formats\FacetStage.Formats.csproj" />
+    <ProjectReference Include="..\FacetStage.Scene\FacetStage.Scene.csproj" />
+  </ItemGroup>
+
+</Project>

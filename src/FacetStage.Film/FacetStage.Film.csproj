@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FacetStage.Tests" />
+    <InternalsVisibleTo Include="FacetStage.WholeFilm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FacetStage.Formats\FacetStage.Formats.csproj" />
+  </ItemGroup>
+
+</Project>

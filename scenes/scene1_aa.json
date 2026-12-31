@@ -1,0 +1,43 @@
+{
+  "width": 1280,
+  "height": 720,
+  "antialias": true,
+  "selfShadow": 1,
+  "groundShadow": true,
+  "background": [
+    255,
+    255,
+    255
+  ],
+  "camera": {
+    "target": [
+      0,
+      10,
+      0
+    ],
+    "distance": 45,
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "fov": 30
+  },
+  "light": {
+    "direction": [
+      -0.5,
+      -1.0,
+      0.5
+    ],
+    "color": [
+      0.602,
+      0.602,
+      0.602
+    ]
+  },
+  "objects": [
+    {
+      "file": "mmd:UserFile/Model/初音ミク.pmd"
+    }
+  ]
+}

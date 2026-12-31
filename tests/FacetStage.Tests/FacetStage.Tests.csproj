@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Run through VSTest (xunit.runner.visualstudio), which "dotnet test" uses without extra opt-in. -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <!-- MotionRecordingTests contains a comparison with MMD only when one of its recordings exists, in the folder "motion" of testdata.json. -->
+  <PropertyGroup>
+    <TestDataFile>$(MSBuildThisFileDirectory)..\..\testdata.json</TestDataFile>
+    <TestDataText Condition="Exists('$(TestDataFile)')">$([System.IO.File]::ReadAllText('$(TestDataFile)'))</TestDataText>
+    <Recordings>$([System.Text.RegularExpressions.Regex]::Match($(TestDataText), `"motion"\s*:\s*"([^"]+)"`).Groups[1].Value.Replace(`\\`, `\`))\</Recordings>
+    <HasSample Condition="Exists('$(Recordings)sample1\run\done.txt') Or Exists('$(Recordings)sample2\run\done.txt') Or Exists('$(Recordings)sample3\run\done.txt')">true</HasSample>
+    <DefineConstants Condition="'$(HasSample)' == 'true' Or Exists('$(Recordings)move_basic\run\done.txt') Or Exists('$(Recordings)move_basic_60\run\done.txt')">$(DefineConstants);RECORDED_MORPHS</DefineConstants>
+    <DefineConstants Condition="'$(HasSample)' == 'true' Or Exists('$(Recordings)camera\run\done.txt') Or Exists('$(Recordings)camera_60\run\done.txt')">$(DefineConstants);RECORDED_CAMERA</DefineConstants>
+    <DefineConstants Condition="'$(HasSample)' == 'true' Or Exists('$(Recordings)move_parent\run\done.txt') Or Exists('$(Recordings)move_parent_swapped\run\done.txt')">$(DefineConstants);RECORDED_ACCESSORIES</DefineConstants>
+    <DefineConstants Condition="'$(HasSample)' == 'true' Or Exists('$(Recordings)move_basic\run\done.txt') Or Exists('$(Recordings)move_pmx\run\done.txt') Or Exists('$(Recordings)move_rig\run\done.txt') Or Exists('$(Recordings)move_parent\run\done.txt') Or Exists('$(Recordings)move_parent_swapped\run\done.txt')">$(DefineConstants);RECORDED_BONES</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FacetStage.Formats\FacetStage.Formats.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Film\FacetStage.Film.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Edit\FacetStage.Edit.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Compare\FacetStage.Compare.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Physics\FacetStage.Physics.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Scene\FacetStage.Scene.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Fx\FacetStage.Fx.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Render\FacetStage.Render.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Viewer\FacetStage.Viewer.csproj" />
+    <ProjectReference Include="..\..\tools\exchange\Exchange.csproj" />
+    <ProjectReference Include="..\..\tools\motions\Motions.csproj" />
+    <!-- Only built before the tests, which start it in its own folder. -->
+    <ProjectReference Include="..\..\src\FacetStage.App\FacetStage.App.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tools\menu_check\MenuTable.cs" LinkBase="tools" />
+    <None Include="Sm3\Rules*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

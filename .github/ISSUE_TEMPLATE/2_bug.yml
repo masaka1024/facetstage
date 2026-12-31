@@ -1,0 +1,33 @@
+name: 不具合 / Something is broken
+description: 動かない、落ちる、MMDと違って見える、など / It does not start, it ends by itself, it looks different from MMD
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここに書いたことは、だれでも見られます。** ほかの方のモデルや曲は付けないでください。名前だけで十分です。
+        **Everybody can read this.** Please do not attach models or songs made by others; their names are enough.
+  - type: textarea
+    id: what
+    attributes:
+      label: 何をすると、どうなりますか / What do you do, and what happens?
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windowsの版とグラフィックボード / Windows and graphics card
+      placeholder: Windows 11, GeForce RTX 4060
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FacetStageの版 / Version of FacetStage
+      description: フォルダーの中の「中身.txt」の2行目にあります。 / The second line of "中身.txt" in its folder.
+  - type: textarea
+    id: log
+    attributes:
+      label: エラーの記録 / Error log
+      description: "`%LOCALAPPDATA%\\FacetStage\\error.log`の終わりの所。お名前の入ったフォルダー名があれば、消してから貼ってください。 / The end of that file. Please remove your name if it is in the name of a folder."
+      render: text

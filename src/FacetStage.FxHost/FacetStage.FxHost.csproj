@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The program that runs Microsoft's shader compilers, apart from the main program: they can crash or use up all
+       memory. FacetStage.Fx starts it and refers to this project, so it lands beside every program that uses effects.
+       WinExe only means that Windows makes no console for it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FacetStage.Fx" />
+    <InternalsVisibleTo Include="FacetStage.Parity" />
+    <InternalsVisibleTo Include="FacetStage.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+// Everything in one plain colour: define COLOR (float3) first.
+float4x4 ToScreen : WORLDVIEWPROJECTION;
+float4 ColorVs(float4 p : POSITION) : POSITION { return mul(p, ToScreen); }
+float4 ColorPs() : COLOR0 { return float4(COLOR, 1); }
+
+#define COLOR_PASS pass P { AlphaBlendEnable = false; AlphaTestEnable = false; VertexShader = compile vs_3_0 ColorVs(); PixelShader = compile ps_3_0 ColorPs(); }
+
+technique Plain < string MMDPass = "object"; > { COLOR_PASS }
+technique PlainSs < string MMDPass = "object_ss"; > { COLOR_PASS }
+technique NoEdge < string MMDPass = "edge"; > { }
+technique NoShadow < string MMDPass = "shadow"; > { }

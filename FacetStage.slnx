@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FacetStage.App/FacetStage.App.csproj" />
+    <Project Path="src/FacetStage.Compare/FacetStage.Compare.csproj" />
+    <Project Path="src/FacetStage.Edit/FacetStage.Edit.csproj" />
+    <Project Path="src/FacetStage.Film/FacetStage.Film.csproj" />
+    <Project Path="src/FacetStage.Formats/FacetStage.Formats.csproj" />
+    <Project Path="src/FacetStage.Fx/FacetStage.Fx.csproj" />
+    <Project Path="src/FacetStage.FxHost/FacetStage.FxHost.csproj" />
+    <Project Path="src/FacetStage.Physics/FacetStage.Physics.csproj" />
+    <Project Path="src/FacetStage.Render/FacetStage.Render.csproj" />
+    <Project Path="src/FacetStage.Scene/FacetStage.Scene.csproj" />
+    <Project Path="src/FacetStage.Viewer/FacetStage.Viewer.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/exchange/Exchange.csproj" />
+    <Project Path="tools/film/WholeFilm.csproj" />
+    <Project Path="tools/menu_check/MenuCheck.csproj" />
+    <Project Path="tools/motions/Motions.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FacetStage.Tests/FacetStage.Tests.csproj" />
+  </Folder>
+</Solution>

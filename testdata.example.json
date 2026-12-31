@@ -1,0 +1,15 @@
+{
+  "mmd": "C:\\path\\to\\MikuMikuDance",
+  "ray": "C:\\path\\to\\ray-mmd",
+  "rayfull": "C:\\path\\to\\ray-mmd_with_every_option",
+  "ia": "C:\\path\\to\\folder\\of\\IA.pmx",
+  "alicia": "C:\\path\\to\\folder\\of\\ニコニ立体ちゃん",
+  "v4x": "C:\\path\\to\\folder\\of\\Tda式初音ミクV4X",
+  "check": "C:\\path\\to\\models\\made\\for\\recordings",
+  "user": "C:\\path\\to\\your\\models",
+  "reference": "C:\\path\\to\\reference\\images",
+  "motion": "C:\\path\\to\\recordings\\of\\motions",
+  "edit": "C:\\path\\to\\recordings\\of\\editing",
+  "output": "C:\\path\\to\\recordings\\of\\films\\and\\effects",
+  "rest": "C:\\path\\to\\recordings\\of\\the\\rest"
+}

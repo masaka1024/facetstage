@@ -1,0 +1,20 @@
+// A plain rectangle at a fixed place of the screen, in front of everything: define PLACE (centre x, y) and VALUE (float4) first.
+struct PatchOut { float4 Pos : POSITION; float2 Uv : TEXCOORD0; };
+
+PatchOut PatchVs(float4 p : POSITION)
+{
+    PatchOut o;
+    o.Pos = float4(float2(PLACE) + p.xy * float2(0.08, 0.13), 0.001, 1);
+    o.Uv = p.xy * float2(0.5, -0.5) + 0.5;
+    return o;
+}
+
+float4 PatchPs(float2 uv : TEXCOORD0) : COLOR0 { return VALUE; }
+
+#define PATCH_PASS pass P { ZEnable = true; ZFunc = ALWAYS; ZWriteEnable = true; AlphaBlendEnable = false; AlphaTestEnable = false; CullMode = NONE; \
+    VertexShader = compile vs_3_0 PatchVs(); PixelShader = compile ps_3_0 PatchPs(); }
+
+technique Plain < string MMDPass = "object"; > { PATCH_PASS }
+technique PlainSs < string MMDPass = "object_ss"; > { PATCH_PASS }
+technique NoShadow < string MMDPass = "shadow"; > { }
+technique NoZplot < string MMDPass = "zplot"; > { }

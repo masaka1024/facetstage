@@ -1,0 +1,29 @@
+name: 使いにくい所・ほしい操作 / Hard to use
+description: 分かりにくい、迷った、ほかのソフトと違う、など / Confusing, or not as in other programs
+labels: ["ui"]
+body:
+  - type: textarea
+    id: where
+    attributes:
+      label: どこで手が止まりましたか / Where did you get stuck?
+      description: したかったことと、どうなったかを書いてください。短くてかまいません。 / What you wanted to do, and what happened. A short answer is fine.
+    validations:
+      required: true
+  - type: input
+    id: software
+    attributes:
+      label: ふだん使っているソフト / Programs that you normally use
+      placeholder: Blender, Maya, After Effects, MMD ...
+  - type: textarea
+    id: wish
+    attributes:
+      label: どうなっていると使いやすいですか / What would be easier?
+      description: ほかのソフトではこうする、という例があると助かります。 / How another program does it is a great help.
+  - type: dropdown
+    id: mmd
+    attributes:
+      label: MMDを使ったことはありますか / Have you used MMD?
+      options:
+        - よく使う / Often
+        - 少しある / A little
+        - ない / Never

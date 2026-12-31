@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compares passes drawn by this program with the same passes drawn by Microsoft's Direct3D 9. Not part of the
+       solution: dx9ref\build.cmd has to run first. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>FacetStage.Parity</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>annotations</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FacetStage.Scene\FacetStage.Scene.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Fx\FacetStage.Fx.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Render\FacetStage.Render.csproj" />
+    <Compile Include="..\..\tests\FacetStage.Tests\Sm3\RuleInputs.cs" />
+    <Compile Include="..\..\tests\FacetStage.Tests\Parity\ParityCase.cs" />
+    <None Include="dx9ref\dx9ref.dll" CopyToOutputDirectory="PreserveNewest" Link="dx9ref.dll" />
+  </ItemGroup>
+
+</Project>

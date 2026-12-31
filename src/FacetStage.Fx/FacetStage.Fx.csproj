@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Direct3D12 is only here for the types that describe compiled shaders; nothing in this project uses a GPU. -->
+  <ItemGroup>
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D12" Version="3.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FacetStage.Formats\FacetStage.Formats.csproj" />
+    <ProjectReference Include="..\FacetStage.FxHost\FacetStage.FxHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FacetStage.Parity" />
+    <InternalsVisibleTo Include="FacetStage.Render" />
+    <InternalsVisibleTo Include="FacetStage.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FacetStage.MenuCheck</RootNamespace>
+    <AssemblyName>FacetStage.MenuCheck</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FacetStage.Viewer\FacetStage.Viewer.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FacetStage.Motions</RootNamespace>
+    <AssemblyName>FacetStage.Motions</AssemblyName>
+    <!-- FacetStage.Film is for Windows only, and tools/exchange, which is not, uses this project. So the reference is allowed here and not handed on. -->
+    <AssetTargetFallback>$(AssetTargetFallback);net10.0-windows7.0</AssetTargetFallback>
+    <NoWarn>$(NoWarn);NU1702</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="effects\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="output_effects\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FacetStage.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FacetStage.Film\FacetStage.Film.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\FacetStage.Formats\FacetStage.Formats.csproj" />
+    <ProjectReference Include="..\..\src\FacetStage.Scene\FacetStage.Scene.csproj" />
+  </ItemGroup>
+
+</Project>

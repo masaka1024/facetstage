@@ -1,0 +1,43 @@
+{
+  "width": 1280,
+  "height": 720,
+  "antialias": false,
+  "selfShadow": 1,
+  "groundShadow": true,
+  "background": [
+    255,
+    255,
+    255
+  ],
+  "camera": {
+    "target": [
+      0,
+      14,
+      0
+    ],
+    "distance": 24,
+    "rotation": [
+      5,
+      -20,
+      0
+    ],
+    "fov": 30
+  },
+  "light": {
+    "direction": [
+      -0.5,
+      -1.0,
+      0.5
+    ],
+    "color": [
+      0.602,
+      0.602,
+      0.602
+    ]
+  },
+  "objects": [
+    {
+      "file": "ia:IA.pmx"
+    }
+  ]
+}

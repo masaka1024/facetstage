@@ -1,0 +1,475 @@
+using System.Collections.Concurrent;
+using FacetStage.Formats;
+using FacetStage.Fx;
+
+namespace FacetStage.Render;
+
+/// <summary>When an effect is run (the annotation ScriptOrder of STANDARDSGLOBAL).</summary>
+internal enum EffectOrder { Standard, Preprocess, Postprocess }
+
+/// <summary>One effect file, whatever objects use it: the parameters with their sources and the techniques compiled so far.</summary>
+internal sealed class EffectProgram : IDisposable
+{
+    private readonly ShaderCache _cache;
+    private readonly EffectCompiler _compiler;
+    private readonly Action<string> _warn;
+    private readonly Action<EffectNote>? _note;
+
+    /// <summary>What was said of it. Some faults show again with every frame.</summary>
+    private readonly HashSet<EffectNote> _noted = [];
+    private readonly PipelineCache? _pipelines;
+    private readonly CancellationToken _cancel;
+    private readonly Dictionary<string, ValueSource> _sources = [];
+
+    /// <summary>By the names that scripts and shaders use, which can be written wrong.</summary>
+    private readonly Dictionary<string, FxParam?> _params = [];
+
+    /// <summary>For the parameters without a source: what <see cref="Value"/> gives for them.</summary>
+    private readonly Dictionary<string, float[]> _values = [];
+    private readonly Dictionary<FxTechnique, PreparedTechnique> _techniques = [];
+    private readonly Dictionary<string, Animation?> _animations = [];
+
+    /// <summary>What techniques were asked for so far.</summary>
+    private readonly HashSet<(MmdPass Pass, int Material, bool HasTexture, bool HasSphere, bool UsesToon)> _asked = [];
+
+    /// <param name="warn">Gets messages for the user, already with the name of the effect.</param>
+    /// <param name="compiler">Null for the usual one.</param>
+    /// <param name="pipelines">Is told which shaders are in use; null when nothing is drawn with it.</param>
+    /// <param name="cancel">Then this and <see cref="Prepare(FxTechnique)"/> throw an <see cref="OperationCanceledException"/> instead of waiting for the compiler.</param>
+    /// <param name="note">Gets the same messages in parts, each one once.</param>
+    /// <param name="hasMipmaps">See <see cref="Scene.FrameState.HasMipmaps"/>.</param>
+    public EffectProgram(
+        string file, ShaderCache cache, Action<string> warn, EffectCompiler? compiler = null, PipelineCache? pipelines = null, CancellationToken cancel = default,
+        Action<EffectNote>? note = null, bool hasMipmaps = true)
+    {
+        (_pipelines, _cancel, _note) = (pipelines, cancel, note);
+        File = file;
+        Name = Path.GetFileName(file);
+        _cache = cache;
+        _compiler = compiler ?? EffectCompiler.Default;
+        _warn = text =>
+        {
+            warn($"エフェクト「{Name}」: {text}");
+            Note(new EffectNote(File, 0, text));
+        };
+        Fx = FxEffect.Load(file, null, cache, _compiler.Hosts, cancel, hasMipmaps);
+        foreach (var warning in Fx.Places)
+        {
+            warn($"エフェクト「{Name}」: {warning}");
+            Note(new EffectNote(warning.File, warning.Line, warning.Reason));
+        }
+
+        foreach (var parameter in Fx.Params)
+        {
+            if (SemanticBinder.Find(parameter, _warn) is { } source)
+            {
+                _sources[parameter.Name] = source;
+            }
+
+            if (parameter.Annotations.Find("ResourceName") is string picture && ForeignPath.Is(picture))
+            {
+                _warn($"テクスチャ「{picture}」は、ほかのPCや機器を指しているので読みません。テクスチャなしとして描きます。");
+            }
+        }
+
+        foreach (var technique in Fx.Techniques)
+        {
+            foreach (var annotation in technique.Passes.SelectMany(pass => pass.Annotations).Concat(technique.Annotations).Where(annotation => !TechniqueSelector.IsReadable(annotation)))
+            {
+                _warn($"注釈「{annotation.Name}」の値の種類が正しくありません。書かれていないものとして扱います。");
+            }
+        }
+
+        var global = Array.Find(Fx.Params, parameter => Is(parameter, "STANDARDSGLOBAL"));
+        Order = (global?.Annotations.Find("ScriptOrder") as string)?.ToUpperInvariant() switch
+        {
+            "POSTPROCESS" => EffectOrder.Postprocess,
+            "PREPROCESS" => EffectOrder.Preprocess,
+            _ => EffectOrder.Standard,
+        };
+        IsScene = "scene".Equals(global?.Annotations.Find("ScriptClass") as string, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Full path.</summary>
+    public string File { get; }
+
+    /// <summary>File name for messages.</summary>
+    public string Name { get; }
+
+    public FxEffect Fx { get; }
+
+    /// <summary>
+    /// Why one of the techniques cannot be compiled. From then on the whole effect is out, for every object and with the techniques that were compiled
+    /// before: what a frame shows must not depend on which technique, or which object, was asked for first. Null also when only the
+    /// program that compiles could not work: then this can be asked again, and <see cref="EffectWorld"/> decides when.
+    /// </summary>
+    public FxException? Failure { get; private set; }
+
+    public EffectOrder Order { get; }
+
+    /// <summary>It draws the screen and no materials, so it runs once and not for each material.</summary>
+    public bool IsScene { get; }
+
+    /// <summary>The names of the textures its scripts draw to.</summary>
+    public string[] ScriptedTargets => field ??=
+    [
+        .. Fx.Techniques.SelectMany(technique => technique.Passes.SelectMany(pass => pass.Annotations).Concat(technique.Annotations))
+            .Where(annotation => annotation.Name.Equals("Script", StringComparison.OrdinalIgnoreCase)).Select(annotation => annotation.Value).OfType<string>()
+            .SelectMany(ScriptParser.Parse).Where(command => command.Op == ScriptOp.RenderColorTarget && command.Argument.Length > 0)
+            .Select(command => Fx.FindParam(command.Argument, _warn)?.Name).OfType<string>().Distinct(),
+    ];
+
+    public static bool Is(FxParam parameter, string semantic) => parameter.Semantic.Equals(semantic, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tells the user, with the name of the effect.</summary>
+    public Action<string> Warn => _warn;
+
+    private void Note(EffectNote note)
+    {
+        if (_note is not null && _noted.Add(note))
+        {
+            _note(note);
+        }
+    }
+
+    /// <summary>The technique for one thing MMD draws, compiled. Null when the effect has none for it, see <see cref="TechniqueSelector"/>.</summary>
+    /// <exception cref="FxException">It cannot be used.</exception>
+    public PreparedTechnique? Prepare(MmdPass pass, int material, bool hasTexture, bool hasSphere, bool usesToon)
+    {
+        _asked.Add((pass, material, hasTexture, hasSphere, usesToon));
+        return TechniqueSelector.Select(Fx, pass, material, hasTexture, hasSphere, usesToon) is { } technique ? Prepare(technique) : null;
+    }
+
+    /// <summary>
+    /// Compiles everything another state of the same file was asked for and checks its render states, to find out whether this one can take its place. What only the
+    /// making of a pipeline shows, or a value that a parameter gives to a state, is not found here.
+    /// </summary>
+    /// <exception cref="FxException">It cannot.</exception>
+    /// <exception cref="GpuException">It cannot, because of something that is not supported.</exception>
+    public void PrepareLike(EffectProgram other)
+    {
+        foreach (var (pass, material, hasTexture, hasSphere, usesToon) in other._asked)
+        {
+            Prepare(pass, material, hasTexture, hasSphere, usesToon);
+        }
+
+        foreach (var pass in _techniques.Values.SelectMany(technique => technique.Passes))
+        {
+            StateMapping.Check(pass.Pass.RenderStates.Apply(RenderStates.Default));
+            if (pass.Shaders is not null)
+            {
+                _pipelines?.Inspect(pass.Shaders);
+            }
+        }
+    }
+
+    /// <summary>To be called when nothing is drawn with it any more. Its shaders are let go.</summary>
+    public void Dispose()
+    {
+        _pipelines?.RemoveUsers(_techniques.Values.SelectMany(technique => technique.Passes).Select(pass => pass.Shaders).OfType<ShaderPair>());
+        _techniques.Clear();
+    }
+
+    /// <summary>Compiles all passes of a technique, or finds what was compiled before.</summary>
+    /// <exception cref="FxException">One of the passes cannot be used, or something else of the effect.</exception>
+    public PreparedTechnique Prepare(FxTechnique technique)
+    {
+        // Every object that uses the effect asks, and a shader the compiler does not get done with costs a minute.
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        if (_techniques.TryGetValue(technique, out var prepared))
+        {
+            return prepared;
+        }
+
+        try
+        {
+            var pairs = CompileAll(technique.Passes);
+            prepared = new PreparedTechnique(technique.Name, Script(technique.Annotations), [.. technique.Passes.Zip(pairs, Prepare)]);
+        }
+        catch (FxException error) when (error.HostFailure is null or { IsLasting: true })
+        {
+            Failure = error;
+            throw;
+        }
+
+        _techniques.Add(technique, prepared);
+        foreach (var shaders in prepared.Passes.Select(pass => pass.Shaders).OfType<ShaderPair>())
+        {
+            _pipelines?.AddUser(shaders);
+        }
+
+        return prepared;
+    }
+
+    /// <summary>
+    /// Compiles passes at the same time. An error in the text of one ends those after it, so that always the first error is
+    /// reported. When the compiler crashes or reaches a limit, all others end at once: each could take as long again.
+    /// </summary>
+    /// <returns>Null for a pass that is to be drawn with the shaders of the standard drawing.</returns>
+    private ShaderPair?[] CompileAll(FxPass[] passes)
+    {
+        var pairs = new ShaderPair?[passes.Length];
+        var errors = new ConcurrentBag<(int Pass, FxException Error)>();
+        CancellationTokenSource[] stops = [.. passes.Select(_ => CancellationTokenSource.CreateLinkedTokenSource(_cancel))];
+        Parallel.For(0, passes.Length, i =>
+        {
+            if (stops[i].IsCancellationRequested || UsesStandard(passes[i]))
+            {
+                return;
+            }
+
+            try
+            {
+                pairs[i] = PassBridge.Compile(Fx, passes[i], _cache, _compiler, stops[i].Token);
+            }
+            catch (FxException failure)
+            {
+                errors.Add((i, failure));
+                foreach (var stop in failure.HostFailure is null ? stops.AsSpan(i + 1) : stops)
+                {
+                    stop.Cancel();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The error of another pass is there already, or all is given up.
+            }
+        });
+        foreach (var stop in stops)
+        {
+            stop.Dispose();
+        }
+
+        _cancel.ThrowIfCancellationRequested();
+        return errors.IsEmpty ? pairs : throw errors.MinBy(item => item.Pass).Error;
+    }
+
+    /// <summary>
+    /// MME: a pass that sets no shaders is drawn with those of MMD, and with its own render states. UNDECIDED, no recording has it: NULL as a shader, taken as
+    /// if it were not there, and a pass with only one of the two, which gets both from the standard drawing.
+    /// </summary>
+    private static bool UsesStandard(FxPass pass) => pass.VertexShader is null || pass.PixelShader is null;
+
+    /// <inheritdoc cref="FxEffect.FindParam"/>
+    public FxParam? FindParam(string name)
+    {
+        if (!_params.TryGetValue(name, out var parameter))
+        {
+            _params.Add(name, parameter = Fx.FindParam(name, _warn));
+        }
+
+        return parameter;
+    }
+
+    /// <summary>
+    /// The value of a parameter outside of shaders: for scripts and render states. Gives how many of the numbers it has set, 0 when
+    /// there is no such parameter.
+    /// </summary>
+    /// <param name="numbers">Room for <see cref="SemanticBinder.MaxNumbers"/>; a parameter with more of them is cut.</param>
+    public int Value(string name, DrawState draw, Span<float> numbers)
+    {
+        if (FindParam(name) is not { } parameter)
+        {
+            return 0;
+        }
+
+        if (draw.LoopIndexOf(parameter.Name) is { } index)
+        {
+            numbers[0] = index;
+            return 1;
+        }
+
+        if (_sources.TryGetValue(parameter.Name, out var source))
+        {
+            return source(draw, numbers);
+        }
+
+        if (!_values.TryGetValue(parameter.Name, out var known))
+        {
+            known = SemanticBinder.Numbers(parameter.Default, Math.Max(parameter.Rows * parameter.Columns, 1));
+            _values.Add(parameter.Name, known = known[..Math.Min(known.Length, SemanticBinder.MaxNumbers)]);
+        }
+
+        known.CopyTo(numbers);
+        return known.Length;
+    }
+
+    /// <summary>How an ANIMATEDTEXTURE moves; null for other textures.</summary>
+    public Animation? AnimationOf(FxParam parameter)
+    {
+        if (!_animations.TryGetValue(parameter.Name, out var animation))
+        {
+            _animations.Add(parameter.Name, animation = Is(parameter, "ANIMATEDTEXTURE") ? new Animation(this, parameter) : null);
+        }
+
+        return animation;
+    }
+
+    private PreparedPass Prepare(FxPass pass, ShaderPair? shaders)
+    {
+        if (shaders is null)
+        {
+            if ((pass.VsEntry ?? pass.PsEntry) is { } single)
+            {
+                _warn($"パス「{pass.Name}」のシェーダーは「{single}」だけです。頂点シェーダーとピクセルシェーダーの両方を、標準の描画のものにします。");
+            }
+
+            return new PreparedPass(pass, Script(pass.Annotations), null, [], []);
+        }
+
+        return new PreparedPass(pass, Script(pass.Annotations), shaders, Sources(shaders.VsConstants), Sources(shaders.PsConstants))
+        {
+            VsTextureValues = TextureValues(shaders.VsConstants),
+            PsTextureValues = TextureValues(shaders.PsConstants),
+            HasMaterialTexture = Array.ConvertAll(shaders.Textures, IsOfMaterial),
+        };
+    }
+
+    private bool IsOfMaterial(TextureSlot slot) =>
+        slot.Texture is not null && FindParam(slot.Texture) is { } parameter && (Is(parameter, "MATERIALTEXTURE") || Is(parameter, "MATERIALSPHEREMAP") || Is(parameter, "MATERIALTOONTEXTURE"));
+
+    /// <summary>The parameters with TEXTUREVALUE that the shaders compiled so far read.</summary>
+    public IReadOnlyCollection<FxParam> TextureValuesInUse => _textureValues;
+
+    private readonly HashSet<FxParam> _textureValues = [];
+
+    private ConstantEntry[] TextureValues(ConstantLayout layout)
+    {
+        var found = new List<ConstantEntry>();
+        foreach (var entry in layout.Entries)
+        {
+            if (Array.Find(Fx.Params, parameter => parameter.Name == entry.Name) is { } parameter && Is(parameter, "TEXTUREVALUE"))
+            {
+                _textureValues.Add(parameter);
+                found.Add(entry);
+            }
+        }
+
+        return [.. found];
+    }
+
+    private (ConstantEntry Entry, ValueSource Source)[] Sources(ConstantLayout layout) =>
+        [.. layout.Entries.Where(entry => _sources.ContainsKey(entry.Name)).Select(entry => (entry, _sources[entry.Name]))];
+
+    private ScriptCommand[]? Script(Annotation[] annotations)
+    {
+        if (annotations.Find("Script") is not string text)
+        {
+            return null;
+        }
+
+        var script = ScriptParser.Parse(text);
+        foreach (var command in script)
+        {
+            if (command.Op == ScriptOp.Unknown)
+            {
+                _warn($"スクリプトの命令「{command.Argument}」が分かりません。無視します。");
+            }
+        }
+
+        return script;
+    }
+}
+
+/// <param name="Script">Null when there is none: then all passes run in order.</param>
+internal sealed record PreparedTechnique(string Name, ScriptCommand[]? Script, PreparedPass[] Passes)
+{
+    /// <summary>Whether one of the passes is drawn with the shaders of the standard drawing.</summary>
+    public bool NeedsStandard { get; } = Array.Exists(Passes, pass => pass.Shaders is null);
+
+    /// <summary>For each LoopByCount of the script where its LoopEnd is; the end of the script if that is missing (chosen).</summary>
+    public int[] LoopEnds { get; } = FindLoopEnds(Script ?? []);
+
+    /// <summary>Whether it says itself when everything else is to be drawn.</summary>
+    public bool CallsOthers { get; } = Script is not null && Array.Exists(Script, command => command.Op == ScriptOp.ScriptExternal);
+
+    private static int[] FindLoopEnds(ScriptCommand[] script)
+    {
+        var ends = new int[script.Length];
+        Array.Fill(ends, script.Length);
+        var open = new Stack<int>();
+        for (var i = 0; i < script.Length; i++)
+        {
+            if (script[i].Op == ScriptOp.LoopByCount)
+            {
+                open.Push(i);
+            }
+            else if (script[i].Op == ScriptOp.LoopEnd && open.TryPop(out var start))
+            {
+                ends[start] = i;
+            }
+        }
+
+        return ends;
+    }
+}
+
+/// <param name="Script">Null when there is none: then the geometry is drawn.</param>
+/// <param name="Shaders">Null for those of the standard drawing; then what is here for shaders is empty.</param>
+/// <param name="VsSources">The parameters the vertex shader needs that do not keep the value of the file.</param>
+internal sealed record PreparedPass(
+    FxPass Pass, ScriptCommand[]? Script, ShaderPair? Shaders, (ConstantEntry Entry, ValueSource Source)[] VsSources, (ConstantEntry Entry, ValueSource Source)[] PsSources)
+{
+    /// <summary>What the vertex shader needs of <see cref="EffectInstance.Values"/>.</summary>
+    public ConstantEntry[] VsTextureValues { get; init; } = [];
+
+    public ConstantEntry[] PsTextureValues { get; init; } = [];
+
+    private readonly bool _hasStateParameters = Pass.RenderStates.Settings.Any(setting => setting.Parameter is not null);
+    private readonly Dictionary<RenderStates, RenderStates> _states = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>For the draw that is being prepared, here only to be used again; the same is true for the next two.</summary>
+    public ConstantValues VsValues { get; } = (Shaders?.VsConstants ?? ConstantLayout.Empty).CreateValues();
+
+    public ConstantValues PsValues { get; } = (Shaders?.PsConstants ?? ConstantLayout.Empty).CreateValues();
+
+    /// <summary>One for each of <see cref="ShaderPair.Textures"/>.</summary>
+    public GpuTexture?[] Textures { get; } = new GpuTexture?[Shaders?.Textures.Length ?? 0];
+
+    /// <summary>
+    /// In the same order. Unless the effect says something else about anisotropy, it is as recorded: MMD sets 16 for the first three
+    /// samplers.
+    /// </summary>
+    public SamplerStates[] Samplers { get; } = [.. (Shaders?.Textures ?? []).Select(slot =>
+        slot.States with { MaxAnisotropy = slot.States.MaxAnisotropy ?? (slot.Stage == ShaderStage.Pixel && slot.SamplerRegister < 3 ? 16 : 1) })];
+
+    /// <summary>For each of <see cref="ShaderPair.Textures"/>, whether it is one of the material that is drawn.</summary>
+    public bool[] HasMaterialTexture { get; init; } = [];
+
+    /// <summary>
+    /// The <see cref="Samplers"/> for ミップマップ off: the textures of materials are read from their finest level, whatever the effect says. As recorded for the standard drawing (mip_off), there is no anisotropy either.
+    /// ASSUMED that this is the same for effects.
+    /// </summary>
+    public SamplerStates[] SamplersWithoutMipmaps => field ??= [.. Samplers.Select((sampler, i) => !HasMaterialTexture[i] ? sampler : sampler with
+    {
+        MipFilter = D3D9Filter.None, MinFilter = sampler.MinFilter == D3D9Filter.Anisotropic ? D3D9Filter.Linear : sampler.MinFilter,
+    })];
+
+    /// <summary>The states of a draw.</summary>
+    /// <param name="start">What MMD has set before; one of a few objects that are used again and again.</param>
+    public RenderStates StatesFor(RenderStates start, EffectProgram program, DrawState draw)
+    {
+        if (_hasStateParameters)
+        {
+            return Apply(Pass, start, program, draw);
+        }
+
+        if (!_states.TryGetValue(start, out var states))
+        {
+            _states.Add(start, states = Pass.RenderStates.Apply(start));
+        }
+
+        return states;
+
+        static RenderStates Apply(FxPass pass, RenderStates start, EffectProgram program, DrawState draw) =>
+            pass.RenderStates.Apply(start, name =>
+            {
+                Span<float> numbers = stackalloc float[SemanticBinder.MaxNumbers];
+                return program.Value(name, draw, numbers) > 0 ? numbers[0] : null;
+            });
+    }
+}

@@ -1,0 +1,40 @@
+// Writes a number into the picture so that a program reads it exactly: define PLACE (centre x, y on the screen), SOURCE and PARTS (how many make one second) first.
+// 24 fields from left to right: magenta, white if the number is below 0, then 21 bits as white or black with the highest first, and green.
+#define FIELDS 24
+#define BITS 21
+
+struct CodeOut { float4 Pos : POSITION; float2 Uv : TEXCOORD0; };
+
+CodeOut CodeVs(float4 p : POSITION)
+{
+    CodeOut o;
+    o.Pos = float4(float2(PLACE) + p.xy * float2(0.45, 0.04), 0.001, 1);
+    o.Uv = p.xy * float2(0.5, -0.5) + 0.5;
+    return o;
+}
+
+float4 CodePs(float2 uv : TEXCOORD0) : COLOR0
+{
+    float field = floor(uv.x * FIELDS);
+    float number = min(floor(abs(SOURCE) * PARTS + 0.5), 2097151);
+    float below = BITS + 1 - field;
+    for (int i = 0; i < BITS - 1; i++)
+    {
+        number = i < below ? floor(number * 0.5) : number;
+    }
+
+    float bit = frac(number * 0.5) > 0.25 ? 1 : 0;
+    float3 color = bit;
+    color = field < 1.5 ? (SOURCE < 0 ? 1 : 0) : color;
+    color = field < 0.5 ? float3(1, 0, 1) : color;
+    color = field > FIELDS - 1.5 ? float3(0, 1, 0) : color;
+    return float4(color, 1);
+}
+
+#define CODE_PASS pass P { ZEnable = true; ZFunc = ALWAYS; ZWriteEnable = true; AlphaBlendEnable = false; AlphaTestEnable = false; CullMode = NONE; \
+    VertexShader = compile vs_3_0 CodeVs(); PixelShader = compile ps_3_0 CodePs(); }
+
+technique Plain < string MMDPass = "object"; > { CODE_PASS }
+technique PlainSs < string MMDPass = "object_ss"; > { CODE_PASS }
+technique NoShadow < string MMDPass = "shadow"; > { }
+technique NoZplot < string MMDPass = "zplot"; > { }

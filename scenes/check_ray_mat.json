@@ -1,0 +1,96 @@
+{
+  "width": 1280,
+  "height": 720,
+  "antialias": false,
+  "selfShadow": 1,
+  "groundShadow": true,
+  "background": [
+    255,
+    255,
+    255
+  ],
+  "camera": {
+    "target": [
+      0,
+      14,
+      0
+    ],
+    "distance": 24,
+    "rotation": [
+      5,
+      -20,
+      0
+    ],
+    "fov": 30
+  },
+  "light": {
+    "direction": [
+      -0.5,
+      -1.0,
+      0.5
+    ],
+    "color": [
+      0.602,
+      0.602,
+      0.602
+    ]
+  },
+  "objects": [
+    {
+      "file": "rayfull:ray.x"
+    },
+    {
+      "file": "ia:IA.pmx",
+      "effects": {
+        "main": "rayfull:Main/main.fx"
+      },
+      "materialEffects": [
+        {
+          "target": "MaterialMap",
+          "materials": "1,8",
+          "file": "rayfull:Materials/Skin/material_skin.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "6",
+          "file": "rayfull:Materials/ClearCoat/material_metal_clearcoat.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "7,18",
+          "file": "rayfull:Materials/check_cel.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "9",
+          "file": "rayfull:Materials/Emissive/Fixed Color x2/material_white_pink_x2.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "12-13",
+          "file": "rayfull:Materials/Subsurface/material_jade_white.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "15",
+          "file": "rayfull:Materials/Hair/material_hair_with_anisotropy.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "16",
+          "file": "rayfull:Materials/Transparent/material_glass.fx"
+        }
+      ]
+    },
+    {
+      "file": "rayfull:Skybox/Sky Hemisphere/Sky with box.pmx",
+      "effects": {
+        "main": "rayfull:Skybox/Sky Hemisphere/Sky with box.fx",
+        "EnvLightMap": "rayfull:Skybox/Sky Hemisphere/Sky with lighting.fx"
+      }
+    },
+    {
+      "file": "rayfull:ray_controller.pmx"
+    }
+  ]
+}

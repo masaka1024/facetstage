@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <!-- For tools\package.ps1 -p:PackageFor=win-x64: with .NET itself, and without the names of the folders of this PC.
+       Here and not with -r, which does not reach the libraries: they would bring a second FacetStage.FxHost.exe, one that needs an installed .NET. -->
+  <PropertyGroup Condition="'$(PackageFor)' != ''">
+    <RuntimeIdentifier>$(PackageFor)</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/FacetStage/</PathMap>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>

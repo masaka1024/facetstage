@@ -1,0 +1,97 @@
+{
+  "width": 1280,
+  "height": 720,
+  "antialias": true,
+  "selfShadow": 1,
+  "groundShadow": true,
+  "background": [
+    255,
+    255,
+    255
+  ],
+  "camera": {
+    "target": [
+      0,
+      10,
+      0
+    ],
+    "distance": 45,
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "fov": 30
+  },
+  "light": {
+    "direction": [
+      -0.5,
+      -1.0,
+      0.5
+    ],
+    "color": [
+      0.602,
+      0.602,
+      0.602
+    ]
+  },
+  "objects": [
+    {
+      "file": "ray:ray.x"
+    },
+    {
+      "file": "ia:IA.pmx",
+      "effects": {
+        "main": "ray:Main/main.fx"
+      },
+      "materialEffects": [
+        {
+          "target": "MaterialMap",
+          "materials": "1,8",
+          "file": "ray:Materials/Skin/material_skin.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "7,18",
+          "file": "ray:Materials/Hair/material_hair.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "12-13",
+          "file": "ray:Materials/Metallic/Flat ingot smooth/material_smooth_silver.fx"
+        },
+        {
+          "target": "MaterialMap",
+          "materials": "6,9-10,14-15",
+          "file": "ray:Materials/Cloth/material_cloth.fx"
+        }
+      ]
+    },
+    {
+      "file": "ray:Skybox/Time of day/Time of day.pmx",
+      "effects": {
+        "main": "ray:Skybox/Time of day/Time of day.fx",
+        "EnvLightMap": "ray:Skybox/Time of day/Time of lighting.fx",
+        "MaterialMap": "ray:Materials/material_skybox.fx"
+      }
+    },
+    {
+      "file": "ray:Lighting/PointLight.pmx",
+      "effects": {
+        "main": "ray:Main/main.fx"
+      },
+      "bones": {
+        "Position": {
+          "move": [
+            -8,
+            14,
+            -8
+          ]
+        }
+      }
+    },
+    {
+      "file": "ray:ray_controller.pmx"
+    }
+  ]
+}

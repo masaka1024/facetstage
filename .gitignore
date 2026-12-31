@@ -1,0 +1,12 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+testdata.json
+/testdata/
+.superpowers/
+/tools/parity/**/*.dll
+/tools/parity/**/*.obj
+/tools/parity/**/*.lib
+/tools/parity/**/*.exp
