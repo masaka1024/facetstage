@@ -14,7 +14,7 @@ float3 LightDirection : DIRECTION < string Object = "Light"; >;
 float3 CameraPosition : POSITION < string Object = "Camera"; >;
 
 // MMDはモデルの拡散色を「環境」、環境色を「放射」として渡す。
-float4 MaterialDiffuse : DIFFUSE < string Object = "Geometry"; >;
+float4 MaterialDiffuse : FACETSTAGE_DIFFUSE;
 float3 MaterialAmbient : AMBIENT < string Object = "Geometry"; >;
 float3 MaterialEmissive : EMISSIVE < string Object = "Geometry"; >;
 float3 MaterialSpecular : SPECULAR < string Object = "Geometry"; >;

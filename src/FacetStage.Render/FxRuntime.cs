@@ -709,7 +709,7 @@ internal sealed class FxRuntime(Gpu gpu, FrameMeshes meshes, EffectInstance stan
             var context = runtime._context;
             _draw.AskedForElapsed = false;
             var states = named.StatesFor(isBuffer ? Filled(_start) : _start, _instance.Program, _draw);
-            var samplers = _draw.Frame.HasMipmaps ? pass.Samplers : pass.SamplersWithoutMipmaps;
+            var samplers = pass.Samplers(_draw.Pass, _draw.State.Model.IsAccessory, _draw.Frame.HasMipmaps);
             CurrentTargets();
 
             // Reading may resolve or copy, so it comes before anything is set for the draw.

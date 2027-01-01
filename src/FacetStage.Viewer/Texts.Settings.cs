@@ -21,11 +21,6 @@ internal static partial class Texts
 
     public static string ViewIsHeld => Say("カメラに追従しているので、視点は変えられません。「追従」を外すと、自由に動かせます。", "The view follows the camera, so it cannot be changed. Switch off \"track\" to move it freely.");
 
-    /// <summary>Said when the lines cannot be as thin as in MMD.</summary>
-    public static Wording LinesAreWide { get; } = new(
-        "このPCでは、ワイヤーフレームの線が、MMDより少し太くなります。Windowsとグラフィックボードのドライバーを新しくすると、直ることがあります。",
-        "On this PC the lines of the wire frame are a little thicker than in MMD. Updating Windows and the driver of the graphics card may help.");
-
     /// <summary>Whatever else stands there, it looks as if the project were lost.</summary>
     public static Wording ModelsAreHidden { get; } = Wording.Of(() => Say(
         $"「{PlainName(Command.HideModel)}」がオンなので、モデルは見えません。メニューの「表示」の「{PlainName(Command.HideModel)}」か、Shift＋Vで、また見えるようになります。",

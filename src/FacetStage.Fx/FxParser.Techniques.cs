@@ -349,6 +349,7 @@ internal sealed partial class FxParser
                 Name = dimensions.Length > 0 ? $"{name}[{i}]" : name,
                 Texture = block?.Texture,
                 States = block?.States ?? SamplerStates.Default,
+                Said = block?.Said ?? SamplerParts.None,
                 HasStates = block is not null,
                 Register = register < 0 ? -1 : register + i,
             });
@@ -360,6 +361,7 @@ internal sealed partial class FxParser
     {
         string? texture = null;
         var states = SamplerStates.Default;
+        var said = SamplerParts.None;
         _reader.Expect('{');
         while (!_reader.Accept('}'))
         {
@@ -387,6 +389,7 @@ internal sealed partial class FxParser
             else if (StateValue(tokens, definition.Value, place) is { Numbers.Length: > 0 } value && definition.Set(states, value.Numbers) is { } changed)
             {
                 states = changed;
+                said |= Enum.Parse<SamplerParts>(definition.Name, ignoreCase: true);
             }
             else
             {
@@ -394,7 +397,7 @@ internal sealed partial class FxParser
             }
         }
 
-        return new FxSampler { Name = "", Texture = texture, States = states, HasStates = true };
+        return new FxSampler { Name = "", Texture = texture, States = states, Said = said, HasStates = true };
 
         string Texture(Token name)
         {

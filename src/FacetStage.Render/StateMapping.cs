@@ -60,7 +60,9 @@ internal static class StateMapping
         DepthBias = DepthBias(states.DepthBias),
         SlopeScaledDepthBias = states.SlopeScaleDepthBias,
         DepthClipEnable = true,
-        MultisampleEnable = states.MultisampleAntialias,
+
+        // With it lines are 1.4 pixels wide. Those of Direct3D 9 are one pixel wide and have no smooth edges, whether an effect draws them or the menu (recorded: line_1, line_4, base5, wire_on).
+        MultisampleEnable = states.MultisampleAntialias && states.FillMode != D3D9Fill.Wireframe,
     };
 
     /// <summary>

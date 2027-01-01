@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using FacetStage.Formats;
+using FacetStage.Fx;
 using FacetStage.Render;
 using FacetStage.Scene;
 using FacetStage.Viewer;
@@ -752,7 +753,8 @@ public sealed class EffectRestTests(GpuFixture gpu)
 
     /// <summary>
     /// Recorded (probe_ld, probe_la, probe_ls, probe_ms, probe_lw, probe_mw): MMD gives a model no diffuse light and an accessory a white one; the ambient light of an accessory
-    /// has 0.3 less, also below 0. An accessory has a tenth of its specular colour, and its ambient colour does not know the opacity of the panel.
+    /// has 0.3 less, also below 0. An accessory has a tenth of its specular colour, and its ambient colour does not know the opacity of the panel. Nor does its diffuse colour while it has a
+    /// shadow (tr_dea, tro_dea).
     /// </summary>
     [Theory]
     [InlineData("a.pmx", "DIFFUSE", "Light", "0, 0, 0, 1")]
@@ -766,9 +768,10 @@ public sealed class EffectRestTests(GpuFixture gpu)
     [InlineData("a.pmx", "AMBIENT", "Geometry", "0.1, 0.2, 0.9, 0.8")]
     [InlineData("a.x", "AMBIENT", "Geometry", "0.1, 0.2, 0.9, 0.8")]
     [InlineData("a.x", "DIFFUSE", "Geometry", "0.1, 0.2, 0.9, 0.4")]
-    public void Colors_OfLightAndMaterial(string file, string semantic, string of, string expected)
+    [InlineData("a.x", "DIFFUSE", "Geometry", "0.1, 0.2, 0.9, 0.8", ShadowMode.Mode1)]
+    public void Colors_OfLightAndMaterial(string file, string semantic, string of, string expected, ShadowMode shadow = ShadowMode.Off)
     {
-        using var scene = new FxScene(gpu) { LightColor = new Vector3(0.5f, 0.25f, 1) };
+        using var scene = new FxScene(gpu) { LightColor = new Vector3(0.5f, 0.25f, 1), Shadow = shadow };
         var thing = scene.Add(file, $$"""
             {{Vs}}float4 X : {{semantic}} < string Object = "{{of}}"; >;
             float4 ps() : COLOR0 { return all(abs(X - float4({{expected}})) < 0.001) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
@@ -777,7 +780,7 @@ public sealed class EffectRestTests(GpuFixture gpu)
         thing.Materials[0] = new MaterialState { Diffuse = new Vector4(0.1f, 0.2f, 0.9f, 0.8f), Ambient = new Vector3(0.4f, 0.5f, 0.6f), Specular = new Vector3(0.1f, 0.2f, 0.4f), SpecularPower = 5 };
         if (file == "a.x")
         {
-            thing.Panel = new AccessoryValues(true, default, default, 1, 0.5f, false, default, Matrix4x4.Identity);
+            thing.Panel = new AccessoryValues(true, default, default, 1, 0.5f, shadow != ShadowMode.Off, default, Matrix4x4.Identity);
         }
 
         scene.Render();
@@ -823,23 +826,34 @@ public sealed class EffectRestTests(GpuFixture gpu)
     /// <summary>MMD draws the ground shadow with a material of its own, whatever the model has: with the light it gives the usual shadow in effects that calculate as full.fx does.</summary>
     [Theory]
     [InlineData("float4 X : DIFFUSE < string Object = \"Geometry\"; >;", "0, 0, 0, 0.5")]
+    [InlineData("float4 X : DIFFUSE < string Object = \"Geometry\"; >;", "0, 0, 0, 0.7", "a.x")]
+    [InlineData("float4 X : AMBIENT < string Object = \"Geometry\"; >;", "1, 1, 1, 1", "a.x")]
+    [InlineData("float4 X : DIFFUSE < string Object = \"Light\"; >;", "0, 0, 0, 1", "a.x")]
+    [InlineData("float4 X : AMBIENT < string Object = \"Light\"; >;", "1, 1, 1, 1", "a.x")]
     [InlineData("float4 X : AMBIENT < string Object = \"Geometry\"; >;", "1, 1, 1, 1")]
     [InlineData("float4 X : EMISSIVE < string Object = \"Geometry\"; >;", "0, 0, 0, 0")]
     [InlineData("float4 X : SPECULAR < string Object = \"Geometry\"; >;", "0, 0, 0, 1")]
-    [InlineData("float4 EgColor; static float4 X = float4(EgColor.rgb, 0);", "0, 0, 0, 0")]
+    [InlineData("float4 EgColor; static float4 X = EgColor;", "0, 0, 0, 0.5")]
+    [InlineData("float4 EgColor; static float4 X = EgColor;", "0, 0, 0, 0.7", "a.x")]
     [InlineData("float4 SpcColor; static float4 X = float4(SpcColor.rgb, 0);", "0, 0, 0, 0")]
-    public void GroundShadow_HasItsOwnMaterial(string declaration, string expected)
+    public void GroundShadow_HasItsOwnMaterial(string declaration, string expected, string file = "a.pmx")
     {
         using var scene = new FxScene(gpu) { GroundShadow = true };
-        scene.Add("a.pmx", $$"""
+        var thing = scene.Add(file, $$"""
             {{Vs}}{{declaration}}
             float4 ps() : COLOR0 { return all(abs(X - float4({{expected}})) < 0.001) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
             technique T < string MMDPass = "object"; > { }
             technique S < string MMDPass = "shadow"; > { pass P { AlphaBlendEnable = FALSE; CullMode = NONE; {{Pass("ps()")}} } }
-            """, change: model => model.Materials[0].Flags |= MaterialFlags.GroundShadow).Materials[0] = new MaterialState
+            """, change: model => model.Materials[0].Flags |= MaterialFlags.GroundShadow);
+        thing.Materials[0] = new MaterialState
         {
             Diffuse = new Vector4(0.1f, 0.2f, 0.9f, 0.75f), Ambient = new Vector3(0.4f, 0.5f, 0.6f), Specular = new Vector3(0.1f, 0.2f, 0.4f), SpecularPower = 120,
         };
+        if (file == "a.x")
+        {
+            thing.Panel = new AccessoryValues(true, default, default, 1, 1, true, default, Matrix4x4.Identity);
+        }
+
         scene.Render();
         Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
         gpu.CheckDebugLayer();
@@ -860,6 +874,153 @@ public sealed class EffectRestTests(GpuFixture gpu)
         var image = gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()));
         var red = Enumerable.Range(0, image.Width * image.Height).Where(i => image.Rgba[i * 4] == 255 && image.Rgba[(i * 4) + 1] == 0);
         Assert.Equal([(8, 4), (24, 4), (8, 12), (24, 12)], red.Select(i => (i % image.Width, i / image.Width)));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>A triangle that shows its back gives no points either (recorded: PointDraw of BaseSet).</summary>
+    [Theory]
+    [InlineData("CCW", 4)]
+    [InlineData("CW", 0)]
+    public void FillMode_Point_IsCulled(string cull, int expected)
+    {
+        using var scene = new FxScene(gpu);
+        scene.Add("a.pmx", $$"""
+            float4 vs(float4 p : POSITION, out float2 t : TEXCOORD3) : POSITION { t = float2(1, 0); return float4(p.xy / 2, p.zw); }
+            float4 ps(float2 t : TEXCOORD3) : COLOR0 { return float4(t, 0, 1); }
+            technique T { pass P { FillMode = POINT; CullMode = {{cull}}; {{Pass("ps()")}} } }
+            """);
+        scene.Render();
+        Assert.Empty(scene.Renderer.Warnings);
+        var image = gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()));
+        Assert.Equal(expected, Enumerable.Range(0, image.Width * image.Height).Count(i => image.Rgba[i * 4] == 255 && image.Rgba[(i * 4) + 1] == 0));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>
+    /// Recorded (thirds, line_4, wire_on): lines are one pixel wide, those of the menu too, and what is drawn after them keeps its smooth edges. On a graphics card (Radeon AI PRO R9700) that had none as soon as lines
+    /// were the first on the screen.
+    /// </summary>
+    [Fact]
+    public void FillMode_Wireframe_LeavesTheEdgesOfOthers()
+    {
+        using var scene = new FxScene(gpu, 64, 64) { Antialias = true };
+        scene.Add("a.x", Slanted("float4(1, 0, 0, 1)", 0.1f, "FILLMODE = WIREFRAME;"));
+        scene.Add("b.pmx", Slanted("float4(0, 1, 0, 1)", 0.5f, ""));
+        scene.Render();
+        Assert.Empty(scene.Renderer.Warnings);
+        var image = gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()));
+        var pixels = Enumerable.Range(0, image.Width * image.Height).Select(i => (Red: image.Rgba[i * 4], Green: image.Rgba[(i * 4) + 1])).ToArray();
+        Assert.Contains(pixels, pixel => pixel.Green is > 0 and < 255);
+        Assert.Contains(pixels, pixel => pixel.Red > 0);
+        gpu.CheckDebugLayer();
+
+        static string Slanted(string color, float z, string states) => $$"""
+            float4 vs(float4 p : POSITION) : POSITION { return float4(p.x * 0.7 + p.y * 0.2, p.y * 0.6 - p.x * 0.1, {{FormattableString.Invariant($"{z}")}}, 1); }
+            float4 ps() : COLOR0 { return {{color}}; }
+            {{Techniques("ps()").Replace("pass P {", "pass P { CULLMODE = NONE; " + states)}}
+            """;
+    }
+
+    /// <summary>Recorded (tex_t1, tex_s1, tex_a1): what a material lacks reads black and opaque. Effects that cut out by the alpha draw nothing otherwise.</summary>
+    [Theory]
+    [InlineData("MATERIALTEXTURE")]
+    [InlineData("MATERIALSPHEREMAP")]
+    public void Texture_ThatAMaterialLacks_IsBlackAndOpaque(string semantic)
+    {
+        using var scene = new FxScene(gpu);
+        scene.Add("a.pmx", $$"""
+            {{Vs}}texture X : {{semantic}}; sampler S = sampler_state { texture = <X>; };
+            float4 ps() : COLOR0 { return all(tex2D(S, 0.5) == float4(0, 0, 0, 1)) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
+            {{Techniques("ps()")}}
+            """);
+        scene.Render();
+        Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>Recorded (sel_UseTexture, tex_a1): while the screen is not captured, screen.bmp is no texture for an effect. What MMD draws itself is black there.</summary>
+    [Fact]
+    public void Screen_ThatIsNotCaptured_IsNoTexture()
+    {
+        using var scene = new FxScene(gpu);
+        var a = scene.Add("a.x", $$"""
+            {{Vs}}bool use_texture;
+            float4 no() : COLOR0 { return float4(0, use_texture ? 0 : 1, 0, 1); }
+            float4 yes() : COLOR0 { return float4(1, 0, 0, 1); }
+            technique T < string MMDPass = "object"; bool UseTexture = true; > { pass P { {{Pass("yes()")}} } }
+            technique F < string MMDPass = "object"; bool UseTexture = false; > { pass P { {{Pass("no()")}} } }
+            """, change: model => (model.Textures, model.TexturePaths, model.Materials[0].TextureIndex) = (["screen.bmp"], [null], 0));
+        a.Panel = new AccessoryValues(true, default, default, 1, 1, true, default, Matrix4x4.Identity);
+        scene.Render();
+        Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
+    }
+
+    /// <summary>
+    /// What a sampler does not say is as MMD has left it: in check_luka and the others all three have the states below, but the first one those of the map of the self shadow while it is drawn (also in tex_a1), or of the toon of
+    /// a model without self shadow.
+    /// </summary>
+    [Theory]
+    [InlineData("a.pmx", ShadowMode.Mode1, D3D9Address.Clamp, D3D9Filter.Linear, D3D9Filter.None)]
+    [InlineData("a.pmx", ShadowMode.Off, D3D9Address.Clamp, D3D9Filter.Anisotropic, D3D9Filter.Anisotropic)]
+    [InlineData("a.x", ShadowMode.Off, D3D9Address.Wrap, D3D9Filter.Anisotropic, D3D9Filter.Anisotropic)]
+    public void Sampler_KeepsWhatMmdHasSet(string file, ShadowMode shadow, D3D9Address address, D3D9Filter filter, D3D9Filter mip)
+    {
+        using var scene = new FxScene(gpu) { Shadow = shadow };
+        scene.Add(file, $$"""
+            {{Vs}}texture X : MATERIALTEXTURE;
+            sampler A : register(s0) = sampler_state { texture = <X>; };
+            sampler B : register(s1) = sampler_state { texture = <X>; ADDRESSV = MIRROR; MAGFILTER = POINT; };
+            sampler C : register(s3) = sampler_state { texture = <X>; };
+            float4 ps() : COLOR0 { return tex2D(A, 0.5) + tex2D(B, 0.5) + tex2D(C, 0.5); }
+            {{Techniques("ps()")}}
+            """);
+        scene.Render();
+        var samplers = scene.Renderer.Log.Draws.Last().Textures.ToDictionary(entry => entry.Register, entry => entry.Sampler);
+        Assert.Equal((address, address, filter, filter, mip), (samplers[0].AddressU, samplers[0].AddressV, samplers[0].MagFilter, samplers[0].MinFilter, samplers[0].MipFilter));
+        Assert.Equal((D3D9Address.Wrap, D3D9Address.Mirror, D3D9Filter.Point, D3D9Filter.Anisotropic), (samplers[1].AddressU, samplers[1].AddressV, samplers[1].MagFilter, samplers[1].MinFilter));
+        Assert.Equal(SamplerStates.Default, samplers[3] with { MaxAnisotropy = null });
+    }
+
+    /// <summary>What a pixel shader gets that is alone in its pass (recorded: ps_t0 to ps_c1). Without a texture the others move up.</summary>
+    [Theory]
+    [InlineData("a.pmx", ShadowMode.Mode1, true, "TEXCOORD1", "x.z == 0 && x.w == 1")]
+    [InlineData("a.pmx", ShadowMode.Mode1, true, "TEXCOORD2", "abs(x.z) > 0.9")]
+    [InlineData("a.pmx", ShadowMode.Mode1, false, "TEXCOORD1", "abs(x.z) > 0.9")]
+    [InlineData("a.pmx", ShadowMode.Mode1, false, "TEXCOORD3", "all(x == 0)")]
+    [InlineData("a.pmx", ShadowMode.Mode1, false, "COLOR0", "all(x == 0)")]
+    [InlineData("a.x", ShadowMode.Mode1, false, "COLOR0", "x.a == 1")]
+    [InlineData("a.x", ShadowMode.Off, true, "TEXCOORD0", "all(x == float4(0.25, 0.75, 0, 0))")]
+    [InlineData("a.x", ShadowMode.Off, true, "TEXCOORD1", "all(x == float4(0.25, 0.75, 0, 0))")]
+    [InlineData("a.x", ShadowMode.Off, false, "TEXCOORD2", "all(abs(x.xy - 0.5) < 0.1) && all(x.zw == 0)")]
+    [InlineData("a.pmx", ShadowMode.Off, true, "TEXCOORD0", "all(x == float4(0.25, 0.75, 0, 0))")]
+    [InlineData("a.pmx", ShadowMode.Off, true, "TEXCOORD3", "all(x == 0)")]
+    [InlineData("a.pmx", ShadowMode.Off, false, "COLOR0", "abs(x.b - 1) < 0.01")]
+    public void PixelShader_ThatIsAlone_GetsWhatMmdHandsOver(string file, ShadowMode shadow, bool hasTexture, string register, string expected)
+    {
+        using var scene = new FxScene(gpu) { Shadow = shadow };
+        PngWriter.Save(Path.Combine(scene.Files.Folder, "a.png"), TestImages.Solid(8, 8, 0, 255, 0));
+        var thing = scene.Add(file, $$"""
+            float4 ps(float4 x : {{register}}) : COLOR0 { return {{expected}} ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
+            technique T { pass P { PixelShader = compile ps_3_0 ps(); } } technique S < string MMDPass = "object_ss"; > { pass P { PixelShader = compile ps_3_0 ps(); } }
+            """);
+        if (hasTexture)
+        {
+            (thing.Model.Textures, thing.Model.TexturePaths, thing.Model.Materials[0].TextureIndex) = (["a.png"], [Path.Combine(scene.Files.Folder, "a.png")], 0);
+        }
+
+        foreach (ref var vertex in thing.Model.Vertices.AsSpan())
+        {
+            vertex.Uv = new Vector2(0.25f, 0.75f);
+        }
+
+        if (file == "a.x")
+        {
+            thing.Panel = new AccessoryValues(true, default, default, 1, 1, shadow != ShadowMode.Off, default, Matrix4x4.Identity);
+        }
+
+        scene.Render();
+        Assert.Empty(scene.Renderer.Warnings);
+        Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
         gpu.CheckDebugLayer();
     }
 

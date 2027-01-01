@@ -131,18 +131,13 @@ internal sealed class OptionEditing
 
     private void Keep(PlayOptions options)
     {
-        var (hid, hadLines) = (_settings.Options.HidesModels, _settings.Options.IsWireframe);
+        var hid = _settings.Options.HidesModels;
         var problem = _settings.Keep(options, _view.FollowsCamera);
         _session.Options = options;
         Changed?.Invoke();
         if (hid && !options.HidesModels)
         {
             _messages.TakeBack(Texts.ModelsAreHidden);
-        }
-
-        if (hadLines && !options.IsWireframe)
-        {
-            _messages.TakeBack(Texts.LinesAreWide);
         }
 
         // The notice of an opening has the button that ends it. What is to be said comes when that is over.
@@ -152,8 +147,7 @@ internal sealed class OptionEditing
             return;
         }
 
-        var about = Texts.Lines(problem is null ? null : Texts.OptionsNotKept(problem), !hid && options.HidesModels ? Texts.ModelsAreHidden.ToString() : null,
-            !hadLines && options.IsWireframe && !_session.Gpu.Pipelines.HasNarrowLines ? Texts.LinesAreWide.ToString() : null);
+        var about = Texts.Lines(problem is null ? null : Texts.OptionsNotKept(problem), !hid && options.HidesModels ? Texts.ModelsAreHidden.ToString() : null);
         if (about.Length > 0)
         {
             _messages.Say(about);

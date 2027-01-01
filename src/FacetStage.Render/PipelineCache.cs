@@ -55,19 +55,9 @@ public sealed class PipelineCache : IDisposable
     {
         _gpu = gpu;
         RootSignature = RootLayout.Create(gpu.Device);
-
-        // Windows 11 knows it since version 24H2. Before that nothing is said, and nothing is set.
-        var options = default(FeatureDataD3D12Options19);
-        HasNarrowLines = gpu.Device.CheckFeatureSupport(Vortice.Direct3D12.Feature.Options19, ref options) && options.RasterizerDesc2Supported && options.NarrowQuadrilateralLinesSupported;
     }
 
     internal ID3D12RootSignature RootSignature { get; }
-
-    /// <summary>
-    /// Whether lines with several samples can be one pixel wide, as in the recordings of MMD with Vulkan (wire_on). Without that they are 1.4 pixels wide, as is usual in Direct3D 12. Set only by tests, before there
-    /// is any pipeline with lines.
-    /// </summary>
-    public bool HasNarrowLines { get; internal set; }
 
     /// <summary>How many different pipelines there are.</summary>
     public int Count => _pipelines.Count;
@@ -247,6 +237,7 @@ public sealed class PipelineCache : IDisposable
         {
             RootSignature = RootSignature,
             VertexShader = shaders.Vs,
+            GeometryShader = key.Topology == PrimitiveTopologyType.Triangle && CornerPoints.Serves(shaders, states) ? CornerPoints.Shader(shaders, states.CullMode) : default,
             PixelShader = shaders.Ps,
             BlendState = blend,
             SampleMask = states.MultisampleMask,
@@ -258,101 +249,7 @@ public sealed class PipelineCache : IDisposable
             DepthStencilFormat = targets.Depth is { } depth ? FormatTable.Get(depth).View : Format.Unknown,
             SampleDescription = new SampleDescription((uint)targets.Samples, 0),
         };
-        return HasNarrowLines && states is { FillMode: D3D9Fill.Wireframe, MultisampleAntialias: true } ? CreateWithNarrowLines(description) : _gpu.Device.CreateGraphicsPipelineState(description);
-    }
-
-    /// <remarks>
-    /// This stream has only the places of the shaders and of the inputs, and the structures of Vortice for them neither hold the arrays still nor give back what they allocate. So both is done here, until the pipeline
-    /// is there.
-    /// </remarks>
-    private unsafe ID3D12PipelineState CreateWithNarrowLines(GraphicsPipelineStateDescription description)
-    {
-        var elements = description.InputLayout!.Elements ?? [];
-        var inputs = stackalloc NativeInput[elements.Length];
-        var names = stackalloc nint[elements.Length];
-        using var vertexShader = description.VertexShader.Pin();
-        using var pixelShader = description.PixelShader.Pin();
-        try
-        {
-            for (var i = 0; i < elements.Length; i++)
-            {
-                names[i] = Marshal.StringToHGlobalAnsi(elements[i].SemanticName);
-                inputs[i] = new NativeInput
-                {
-                    Name = names[i], Index = elements[i].SemanticIndex, Format = elements[i].Format, Slot = elements[i].Slot, Offset = elements[i].AlignedByteOffset,
-                    Classification = elements[i].Classification, StepRate = elements[i].InstanceDataStepRate,
-                };
-            }
-
-            return CreateWithNarrowLines(description, new NativeInputLayout { Type = PipelineStateSubObjectType.InputLayout, Inputs = (nint)inputs, Count = (uint)elements.Length });
-        }
-        finally
-        {
-            for (var i = 0; i < elements.Length; i++)
-            {
-                Marshal.FreeHGlobal(names[i]);
-            }
-        }
-    }
-
-    private ID3D12PipelineState CreateWithNarrowLines(GraphicsPipelineStateDescription description, NativeInputLayout inputs)
-    {
-        using var device = _gpu.Device.QueryInterface<ID3D12Device2>();
-        return device.CreatePipelineState(new LinesStream
-        {
-            RootSignature = description.RootSignature!,
-            VertexShader = new(description.VertexShader.Span),
-            PixelShader = new(description.PixelShader.Span),
-            Blend = description.BlendState,
-            SampleMask = description.SampleMask,
-            Rasterizer = new RasterizerDescription2(description.RasterizerState) { LineRasterizationMode = LineRasterizationMode.QuadrilateralNarrow },
-            DepthStencil = description.DepthStencilState,
-            InputLayout = inputs,
-            Topology = description.PrimitiveTopologyType,
-            Targets = description.RenderTargetFormats,
-            Depth = description.DepthStencilFormat,
-            Samples = description.SampleDescription,
-        });
-    }
-
-    /// <summary>D3D12_INPUT_LAYOUT_DESC as a part of a stream.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeInputLayout
-    {
-        public PipelineStateSubObjectType Type;
-        public nint Inputs;
-        public uint Count;
-    }
-
-    /// <summary>D3D12_INPUT_ELEMENT_DESC.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeInput
-    {
-        public nint Name;
-        public uint Index;
-        public Format Format;
-        public uint Slot;
-        public uint Offset;
-        public InputClassification Classification;
-        public uint StepRate;
-    }
-
-    /// <summary>What <see cref="GraphicsPipelineStateDescription"/> has, as only this form takes the newer description of lines.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    private struct LinesStream
-    {
-        public PipelineStateSubObjectTypeRootSignature RootSignature;
-        public PipelineStateSubObjectTypeVertexShader VertexShader;
-        public PipelineStateSubObjectTypePixelShader PixelShader;
-        public PipelineStateSubObjectTypeBlend Blend;
-        public PipelineStateSubObjectTypeSampleMask SampleMask;
-        public PipelineStateSubObjectTypeRasterizer2 Rasterizer;
-        public PipelineStateSubObjectTypeDepthStencil DepthStencil;
-        public NativeInputLayout InputLayout;
-        public PipelineStateSubObjectTypePrimitiveTopology Topology;
-        public PipelineStateSubObjectTypeRenderTargetFormats Targets;
-        public PipelineStateSubObjectTypeDepthStencilFormat Depth;
-        public PipelineStateSubObjectTypeSampleDescription Samples;
+        return _gpu.Device.CreateGraphicsPipelineState(description);
     }
 
     /// <summary>

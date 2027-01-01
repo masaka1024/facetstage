@@ -209,7 +209,7 @@ internal sealed class Messages(NoticeBar notice, PlayBar bar, TextBox list, MmdF
             return;
         }
 
-        var lasting = new[] { _last, _aboutCard, _aboutCopies, Texts.ModelsAreHidden, Texts.LinesAreWide, Texts.ReadingBeforeModels, Texts.WritingPicture }.OfType<Wording>().ToArray();
+        var lasting = new[] { _last, _aboutCard, _aboutCopies, Texts.ModelsAreHidden, Texts.ReadingBeforeModels, Texts.WritingPicture }.OfType<Wording>().ToArray();
         (_owed, _beside) = (Turned(_owed), Turned(_beside));
         if (HasOwnWait)
         {

@@ -430,7 +430,7 @@ public sealed class FxRuntimeTests(GpuFixture gpu)
     private static string Mirror(string defaults, string size = "int Width = 8; int Height = 8;") => $$"""
         {{Vs}}
         texture2D Mirror : OFFSCREENRENDERTARGET < {{size}} float4 ClearColor = { 0, 0, 1, 1 }; string DefaultEffect = "{{defaults}}"; >;
-        sampler S = sampler_state { texture = <Mirror>; };
+        sampler S = sampler_state { texture = <Mirror>; MINFILTER = POINT; MAGFILTER = POINT; };
         float4 ps() : COLOR0 { return float4(tex2D(S, 0.5).rgb, 1); }
         technique T { pass P { {{Pass("ps()")}} } }
         """;
@@ -843,7 +843,7 @@ public sealed class FxRuntimeTests(GpuFixture gpu)
         PngWriter.Save(Path.Combine(scene.Files.Folder, "toon.png"), TestImages.Solid(1, 4, 255, 0, 0).Fill(0, 3, 1, 1, 0, 0, 255));
         var a = scene.Add("a.pmx", Show("""
             texture T : MATERIALTEXTURE; sampler TS = sampler_state { texture = <T>; };
-            texture U : MATERIALTOONTEXTURE; sampler US = sampler_state { texture = <U>; };
+            texture U : MATERIALTOONTEXTURE; sampler US = sampler_state { texture = <U>; MINFILTER = POINT; MAGFILTER = POINT; };
             texture Own < string ResourceName = "緑.png"; >; sampler OS = sampler_state { texture = <Own>; };
             texture Gone < string ResourceName = "無い.png"; >; sampler GS = sampler_state { texture = <Gone>; };
             float3 Toon : TOONCOLOR; bool use_texture;

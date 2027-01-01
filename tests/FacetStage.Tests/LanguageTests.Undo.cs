@@ -32,7 +32,7 @@ public sealed partial class LanguageTests
 
         // What the edits have in the table of texts. The mouse in the picture and on the timeline is left out here, and what needs a model that was saved.
         string[] byMouse = ["MovingBones", "TurningBones", "MovingCamera", "MovingKeys", "ChangingCurve", "UsingNewModel", "MovingFilm", "ResizingFilm", "MovingPicture", "ResizingPicture", "ChangingRate"];
-        string[] noSteps = ["Lips", "Eyes", "Brows", "ReadingBeforeModels", "WritingPicture", "PreparingFiles", "UnexpectedLastTime", "CameraRow", "LightRow", "SelfShadowRow", "GravityRow", "LinesAreWide", "ModelsAreHidden", "IsCalculating", "WithoutMmd"];
+        string[] noSteps = ["Lips", "Eyes", "Brows", "ReadingBeforeModels", "WritingPicture", "PreparingFiles", "UnexpectedLastTime", "CameraRow", "LightRow", "SelfShadowRow", "GravityRow", "ModelsAreHidden", "IsCalculating", "WithoutMmd"];
         var seen = japanese.Values.Select(name => name.English).ToHashSet();
         None(typeof(Texts).GetProperties(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Where(property => property.PropertyType == typeof(Wording) && !byMouse.Contains(property.Name) && !noSteps.Contains(property.Name))
             .Where(property => !seen.Contains(((Wording)property.GetValue(null)!).In(Language.English))).Select(property => $"{property.Name} was never done"));

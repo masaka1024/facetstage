@@ -41,10 +41,6 @@ internal sealed class RecordedFrame
         new("levels that D3D9 does not count", (frame, found) => IsTexture(found, "levels") && found.Reference == "1"
             && found.Actual == $"{frame.AllLevels(found)}"),
 
-        // Means nothing for a flat texture.
-        new("ADDRESSW of model textures", (_, found) => found.Field.StartsWith("textures[0]", StringComparison.Ordinal)
-            && IsTexture(found, "sampler.ADDRESSW") && (found.Reference, found.Actual) == ("3", "1")),
-
         // DX12 does not allow what this pass of ray-mmd does.
         new("SSSSBlurY reads a copy of its own target", (frame, found) =>
             found is { Place: "ray.fx/SSSSBlurY", Field: "textures[3].id" } && frame.ReadsCopyOfTarget(found.Event, 3)),

@@ -13,9 +13,10 @@ public enum TextureKind { Texture2D, Cube, Volume }
 /// <param name="Sampler">Name of the sampler variable, with "[n]" for an array element.</param>
 /// <param name="Texture">Name of the texture parameter; null when the application chooses the texture.</param>
 /// <param name="ApplicationRegister">When the application chooses: n of "register(sn)" in the effect, or -1.</param>
+/// <param name="Said">Which of the states the effect names.</param>
 public sealed record TextureSlot(
     ShaderStage Stage, int TextureRegister, int SamplerRegister, string Sampler, string? Texture, SamplerStates States,
-    TextureKind Kind = TextureKind.Texture2D, int ApplicationRegister = -1);
+    TextureKind Kind = TextureKind.Texture2D, int ApplicationRegister = -1, SamplerParts Said = SamplerParts.None);
 
 /// <summary>
 /// A vertex and a pixel shader as SM5.0 bytecode (DXBC from d3dcompiler_47), and what they need to be bound. An
@@ -40,6 +41,9 @@ public sealed class ShaderPair
     public byte[] Vs { get; }
 
     public byte[] Ps { get; }
+
+    /// <summary>The struct Varyings in HLSL that goes from one to the other, for a shader in between; null when nobody said.</summary>
+    public string? Varyings { get; init; }
 
     /// <summary>A hash of both bytecodes: the same shaders have the same identity in every run.</summary>
     public string Identity { get; }

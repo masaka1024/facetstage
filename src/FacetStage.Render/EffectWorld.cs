@@ -996,15 +996,16 @@ internal sealed class EffectWorld : IDisposable
     {
         var item = _entries[index].State;
         var model = material < item.Model.Materials.Length ? item.Model.Materials[material] : new Material();
-        var (hasTexture, hasSphere, usesToon) = (_textures.HasTexture(item, model), _textures.HasSphere(item, model), !item.Model.IsAccessory);
         try
         {
-            return effect.Program.Prepare(pass, material, hasTexture, hasSphere, usesToon) is not { } technique ? null
-                : new DrawItem(index, material, pass, effect, technique, technique.NeedsStandard ? _standard.Program.Prepare(pass, material, hasTexture, hasSphere, usesToon) : null);
+            return Prepare(effect) is not { } technique ? null : new DrawItem(index, material, pass, effect, technique, technique.NeedsStandard ? Prepare(_standard) : null);
         }
         catch (FxException error)
         {
             throw new EffectFailure(effect, error);
         }
+
+        PreparedTechnique? Prepare(EffectInstance by) =>
+            by.Program.Prepare(pass, material, _textures.HasTexture(item, model, by == _standard), _textures.HasSphere(item, model, by == _standard), !item.Model.IsAccessory);
     }
 }

@@ -23,7 +23,7 @@ public sealed class FxEffect
         Dependencies = source.Files;
         Params = [.. parser.Params];
         Samplers = [.. parser.Samplers];
-        Techniques = [.. parser.Techniques];
+        Techniques = [.. parser.Techniques.Select(StandardVertex.Complete)];
         Places = [.. parser.Warnings];
         Warnings = [.. Places.Select(warning => warning.ToString())];
         Symbols = parser.Symbols;
@@ -92,6 +92,13 @@ public sealed class FxEffect
         {
             var parser = new FxParser(source);
             parser.Parse();
+            if (StandardVertex.IsMissingIn([.. parser.Techniques]))
+            {
+                source = StandardVertex.AddTo(source);
+                parser = new FxParser(source);
+                parser.Parse();
+            }
+
             return new FxEffect(source, parser);
         }
         catch (FxException error)

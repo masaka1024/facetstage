@@ -25,9 +25,21 @@ FacetStageは、MikuMikuDance（MMD）の作品（PMM）を開き、編集し、
 本物のMMDとMMEで同じ場面を撮り、絵を見比べた物です。どれも一部の場面だけなので、ほかの使い方では違う所があるかもしれません。
 
 - ray-mmd 1.5.2
-- そぼろ氏のAutoLuminous4、ExcellentShadow2、Diffusion7、MotionBlur2、MotionBlur3、TrueCameraLX、SvSSAO、SvDOF2、XDOF、ShapeMosaic、Clone3
+- そぼろ氏の次の47種
+  - 光：AutoLuminous3、AutoLuminous4、KeyLuminous3、ObjectLuminous、PanelLight、SpotLight 2.0
+  - 影：ExcellentShadow、ExcellentShadow2、AbsoluteShadow、SvSSAO
+  - カメラとぶれ：SvDOF2、XDOF、TrueCamera、TrueCameraLX、MotionBlur、MotionBlur2、MotionBlur3、GhostMotion、CheapLens、FishEye、FishEye2
+  - 画面の色と加工：Diffusion6、Diffusion7、ColorShift、GaussianVariable、NL-Means、ShapeMosaic、NightFog、BlackOut3、Invert4
+  - 天気：Blizzard、WorldSnow、TexSnowLite、RainLite、SnowCovor2
+  - そのほか：BaseSet、Clone3、Clone4、Kamitachi（かまいたち）、Map、Oppai、Plastic、PostAlphaEye、Rule_of_Thirds（三分割法）、Stealth、StencilClear、VisionView
 
-Clone3は、配布されたままだと、試したMME 0.37では読み込めませんでした。見比べには、1行だけ変えた写しを使いました。FacetStageでは、配布されたままで使えます。
+配布されたままでは見比べられなかった物が、いくつかあります。
+
+- **Clone3**：試したMME 0.37では読み込めませんでした。1行だけ変えた写しで見比べました。FacetStageでは、配布されたままで使えます
+- **VisionView**：試したPCでは、MMDの側の絵が崩れました。3か所変えた写しで見比べました
+- **SpotLight 2.0**：付属の作成ツールは使わず、ひな形から手で組み立てた物で見比べました
+- **ObjectLuminous**：中の`OL_SimpleSelect.fx`は、MMEでもFacetStageでも読み込めません。ほかのファイルで見比べました
+- **Oppai**：人のモデルではなく、単純な柱の形で見比べました
 
 エフェクトは入っていません。FacetStageで使って困ったことは、エフェクトの作者の方ではなく、このページの「Issues」へお願いします。
 
@@ -100,9 +112,21 @@ What it cannot do is in chapter 8 of the [guide](使い方.md) (the English part
 The same scenes were recorded with the real MMD and MME, and the pictures compared. Only some scenes were, so other uses may still look different.
 
 - ray-mmd 1.5.2
-- By Sovoro: AutoLuminous4, ExcellentShadow2, Diffusion7, MotionBlur2, MotionBlur3, TrueCameraLX, SvSSAO, SvDOF2, XDOF, ShapeMosaic and Clone3
+- 47 by Sovoro:
+  - Light: AutoLuminous3, AutoLuminous4, KeyLuminous3, ObjectLuminous, PanelLight, SpotLight 2.0
+  - Shadow: ExcellentShadow, ExcellentShadow2, AbsoluteShadow, SvSSAO
+  - Camera and blur: SvDOF2, XDOF, TrueCamera, TrueCameraLX, MotionBlur, MotionBlur2, MotionBlur3, GhostMotion, CheapLens, FishEye, FishEye2
+  - Colour and picture: Diffusion6, Diffusion7, ColorShift, GaussianVariable, NL-Means, ShapeMosaic, NightFog, BlackOut3, Invert4
+  - Weather: Blizzard, WorldSnow, TexSnowLite, RainLite, SnowCovor2
+  - Others: BaseSet, Clone3, Clone4, Kamitachi, Map, Oppai, Plastic, PostAlphaEye, Rule_of_Thirds, Stealth, StencilClear, VisionView
 
-MME 0.37 could not load Clone3 as it is published, so a copy with one line changed was compared. FacetStage takes it as it is published.
+Some could not be compared as they are published:
+
+- **Clone3**: MME 0.37 could not load it, so a copy with one line changed was compared. FacetStage takes it as it is published
+- **VisionView**: the picture of MMD was broken on the PC used, so a copy changed in three places was compared
+- **SpotLight 2.0**: put together by hand from its template, without the tool that comes with it
+- **ObjectLuminous**: neither MME nor FacetStage can load its `OL_SimpleSelect.fx`, so another of its files was used
+- **Oppai**: compared on a plain pillar, not on a model of a person
 
 No effects are included. If one gives trouble in FacetStage, please write under "Issues" here and do not ask the author of the effect.
 

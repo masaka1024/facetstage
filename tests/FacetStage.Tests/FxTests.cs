@@ -233,12 +233,12 @@ public class FxTests
             }
             """);
         Assert.Empty(effect.Warnings);
-        Assert.Empty(effect.Params);
+        Assert.All(effect.Params, param => Assert.StartsWith("FacetStage_", param.Name)); // Those of the vertex shader that C lacks.
         var passes = effect.Techniques[0].Passes;
         string[] expected =
         [
             "VS(true) PS CullMode=2 AlphaBlendEnable=0 ZEnable=0", "VS(false) PS CullMode=2 AlphaBlendEnable=1 ZEnable=0",
-            "() PS CullMode=1 ZEnable=0", "VS(true)  CullMode=2 AlphaBlendEnable=0 ZEnable=0",
+            "FacetStage_VS() PS CullMode=1 ZEnable=0", "VS(true)  CullMode=2 AlphaBlendEnable=0 ZEnable=0",
         ];
         string[] states = ["CullMode", "AlphaBlendEnable", "ZEnable"];
         Assert.Equal(expected, passes.Select(pass => $"{pass.VsEntry}({string.Join(',', pass.VsArgs)}) {pass.PsEntry}"

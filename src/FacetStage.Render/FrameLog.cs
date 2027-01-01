@@ -183,6 +183,8 @@ public sealed class FrameLog
         D3D9Format.X8R8G8B8 => 22,
         D3D9Format.A8 => 28,
         D3D9Format.A2B10G10R10 => 31,
+        D3D9Format.G16R16 => 34,
+        D3D9Format.A16B16G16R16 => 36,
         D3D9Format.A8B8G8R8 => 32,
         D3D9Format.L8 => 50,
         D3D9Format.A8L8 => 51,

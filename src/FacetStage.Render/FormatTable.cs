@@ -9,7 +9,7 @@ namespace FacetStage.Render;
 public enum D3D9Format
 {
     A8R8G8B8, X8R8G8B8, A8B8G8R8,
-    A16B16G16R16F, R16F, R32F, G16R16F, G32R32F, A32B32G32R32F, A2B10G10R10,
+    A16B16G16R16F, R16F, R32F, G16R16F, G32R32F, A32B32G32R32F, A2B10G10R10, G16R16, A16B16G16R16,
     L8, A8L8, A8,
     DXT1, DXT2, DXT3, DXT4, DXT5,
     D24S8, D24X8,
@@ -72,10 +72,12 @@ public static class FormatTable
         new() { Format = D3D9Format.A2B10G10R10, Resource = Format.R10G10B10A2_UNorm, View = Format.R10G10B10A2_UNorm, BlockBytes = 4 },
         new() { Format = D3D9Format.A16B16G16R16F, Resource = Format.R16G16B16A16_Float, View = Format.R16G16B16A16_Float, BlockBytes = 8 },
         new() { Format = D3D9Format.A32B32G32R32F, Resource = Format.R32G32B32A32_Float, View = Format.R32G32B32A32_Float, BlockBytes = 16 },
+        new() { Format = D3D9Format.A16B16G16R16, Resource = Format.R16G16B16A16_UNorm, View = Format.R16G16B16A16_UNorm, BlockBytes = 8 },
         new() { Format = D3D9Format.R16F, Resource = Format.R16_Float, View = Format.R16_Float, BlockBytes = 2, Mapping = OnlyRed },
         new() { Format = D3D9Format.R32F, Resource = Format.R32_Float, View = Format.R32_Float, BlockBytes = 4, Mapping = OnlyRed },
         new() { Format = D3D9Format.G16R16F, Resource = Format.R16G16_Float, View = Format.R16G16_Float, BlockBytes = 4, Mapping = RedGreen },
         new() { Format = D3D9Format.G32R32F, Resource = Format.R32G32_Float, View = Format.R32G32_Float, BlockBytes = 8, Mapping = RedGreen },
+        new() { Format = D3D9Format.G16R16, Resource = Format.R16G16_UNorm, View = Format.R16G16_UNorm, BlockBytes = 4, Mapping = RedGreen },
         new() { Format = D3D9Format.L8, Resource = Format.R8_UNorm, View = Format.R8_UNorm, BlockBytes = 1, Mapping = Luminance },
         new() { Format = D3D9Format.A8L8, Resource = Format.R8G8_UNorm, View = Format.R8G8_UNorm, BlockBytes = 2, Mapping = LuminanceAlpha },
         new() { Format = D3D9Format.A8, Resource = Format.A8_UNorm, View = Format.A8_UNorm, BlockBytes = 1 }, // reads (0,0,0,A) by itself

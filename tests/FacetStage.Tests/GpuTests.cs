@@ -94,13 +94,15 @@ public class GpuTests(GpuFixture gpu)
         Reads(D3D9Format.A8R8G8B8, [51, 102, 153, 0], new(0.6f, 0.4f, 0.2f, 0));
         Reads(D3D9Format.A8B8G8R8, [51, 102, 153, 0], new(0.2f, 0.4f, 0.6f, 0));
         Reads(D3D9Format.A2B10G10R10, BitConverter.GetBytes(1023u | (2u << 30)), new(1, 0, 0, 2 / 3f));
+        Reads(D3D9Format.G16R16, [0x33, 0x33, 0xFF, 0xFF], new(0.2f, 1, 1, 1));
+        Reads(D3D9Format.A16B16G16R16, [0x33, 0x33, 0x66, 0x66, 0x99, 0x99, 0, 0], new(0.2f, 0.4f, 0.6f, 0));
         Reads(D3D9Format.A16B16G16R16F, Halves(1, 2, 3, 4), new(1, 2, 3, 4));
         Reads(D3D9Format.A32B32G32R32F, Floats(1, 2, 3, 4), new(1, 2, 3, 4));
         gpu.CheckDebugLayer();
     }
 
     [Fact]
-    public void NoTexture_ReadsZero()
+    public void NoTexture_ReadsBlack()
     {
         using var target = gpu.Gpu.CreateTarget(1, 1, D3D9Format.A8R8G8B8);
         gpu.Gpu.Submit(context =>
@@ -108,7 +110,7 @@ public class GpuTests(GpuFixture gpu)
             context.SetTargets(null, target);
             gpu.Quad(context, GpuFixture.CopyPs, GpuFixture.NoDepth);
         });
-        Assert.Equal([0, 0, 0, 0], gpu.Gpu.ReadBack(target));
+        Assert.Equal([0, 0, 0, 255], gpu.Gpu.ReadBack(target));
         gpu.CheckDebugLayer();
     }
 
@@ -183,6 +185,7 @@ public class GpuTests(GpuFixture gpu)
     [InlineData(D3D9Format.R16F)]
     [InlineData(D3D9Format.R32F)]
     [InlineData(D3D9Format.A16B16G16R16F)]
+    [InlineData(D3D9Format.G16R16)]
     public void Mips_AreGenerated(D3D9Format format)
     {
         // A checkerboard of 0 and 1, drawn into a render target.
@@ -202,6 +205,9 @@ public class GpuTests(GpuFixture gpu)
         {
             case D3D9Format.R16F or D3D9Format.A16B16G16R16F:
                 Assert.All(MemoryMarshal.Cast<byte, Half>(last).ToArray(), value => Assert.Equal(0.5f, (float)value));
+                break;
+            case D3D9Format.G16R16:
+                Assert.All(MemoryMarshal.Cast<byte, ushort>(last).ToArray(), value => Assert.InRange(value, 32766, 32769));
                 break;
             case D3D9Format.R32F:
                 Assert.Equal(0.5f, BitConverter.ToSingle(last));

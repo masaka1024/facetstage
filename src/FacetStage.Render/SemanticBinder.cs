@@ -168,9 +168,10 @@ internal sealed class DrawState
 
     public bool UsesToon => !State.Model.IsAccessory;
 
-    public bool HasTexture => Textures.HasTexture(State, ModelMaterial);
+    /// <summary>As an effect is told, as the next one.</summary>
+    public bool HasTexture => Textures.HasTexture(State, ModelMaterial, isStandard: false);
 
-    public bool HasSphere => Textures.HasSphere(State, ModelMaterial);
+    public bool HasSphere => Textures.HasSphere(State, ModelMaterial, isStandard: false);
 }
 
 /// <summary>Writes the value of a parameter for a draw, as many numbers as it returns.</summary>
@@ -209,10 +210,10 @@ internal static class SemanticBinder
         var isLight = "Light".Equals(parameter.Annotations.Find("Object") as string, StringComparison.OrdinalIgnoreCase);
         return FindMatrix(semantic, isLight) is { } matrix ? Matrix(parameter, matrix) : semantic switch
         {
-            "DIFFUSE" when isLight => Vector(draw => new Vector4(draw.State.Model.IsAccessory ? Vector3.One : Vector3.Zero, 1)),
+            "DIFFUSE" when isLight => Vector(draw => new Vector4(HasFixedLight(draw) ? Vector3.One : Vector3.Zero, 1)),
             "AMBIENT" when isLight => Vector(draw => new Vector4(AmbientLight(draw), 1)),
             "SPECULAR" when isLight => Vector(draw => new Vector4(draw.Frame.Light.Color, 1)),
-            "DIFFUSE" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, 0.5f) : draw.Diffuse),
+            "DIFFUSE" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, ShadowAlpha(draw)) : draw.Pass == MmdPass.ObjectSs && draw.State.Model.IsAccessory ? draw.MaterialState.Diffuse : draw.Diffuse), // With a shadow, only EgColor has the Tr of an accessory (tr_dea, tr_egs, tro_dea, tro_egs).
             "AMBIENT" => Vector(draw => IsGroundShadow(draw) ? Vector4.One : AmbientColor(draw)), // MMD gives Direct3D the diffuse colour as ambient and the ambient one as emissive.
             "EMISSIVE" => Vector(draw => IsGroundShadow(draw) ? default : new Vector4(draw.MaterialState.Ambient, Alpha(draw))),
             "SPECULAR" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, 1) : new Vector4(SpecularColor(draw), Alpha(draw))),
@@ -239,7 +240,11 @@ internal static class SemanticBinder
 
             // Not from MME: for standard.fx, which draws some things differently without self shadow.
             "FACETSTAGE_GROUNDSHADOWSTRENGTH" => Vector(draw => new Vector4(draw.Frame.GroundShadowStrength)),
+            "FACETSTAGE_DIFFUSE" => Vector(draw => draw.Diffuse), // With the Tr of an accessory.
             "FACETSTAGE_MODELOPACITY" => Scalar(draw => draw.ModelOpacity),
+            "FACETSTAGE_VERTEXKIND" => Vector(draw => new Vector4(
+                draw.Textures.HasTexture(draw.State, draw.ModelMaterial, isStandard: true) ? 1 : 0, draw.Textures.HasSphere(draw.State, draw.ModelMaterial, isStandard: true) ? 1 : 0,
+                draw.State.Model.IsAccessory ? 1 : 0, draw.Pass == MmdPass.ObjectSs ? 1 : draw.Frame.ShadowMode != ShadowMode.Off ? 0 : -1)), // For StandardVertex.
             "FACETSTAGE_HASSELFSHADOW" => Flag(draw => draw.Frame.ShadowMode != ShadowMode.Off),
             _ => null,
         };
@@ -285,9 +290,11 @@ internal static class SemanticBinder
 
     /// <summary>
     /// MMD draws the ground shadow with a D3DMATERIAL9 of its own, the same for every material: see the recorded frames. That effects get it too shows in es_ssao among the
-    /// recordings of effects, where ambient and emissive colour give the usual shadow. ASSUMED for accessories, of which no such draw was recorded.
+    /// recordings of effects, where ambient and emissive colour give the usual shadow. The same for accessories, but for the alpha of the diffuse colour (sh_md, sh_ma, sh_me, sh_ms, sh_w).
     /// </summary>
     private static bool IsGroundShadow(DrawState draw) => draw.Pass == MmdPass.Shadow;
+
+    private static float ShadowAlpha(DrawState draw) => draw.State.Model.IsAccessory ? 0.7f : 0.5f;
 
     /// <summary>What a recorded D3DMATERIAL9 has as alpha of its specular and emissive colour.</summary>
     private static float Alpha(DrawState draw) => draw.State.Model.IsAccessory ? 1 : 0;
@@ -307,7 +314,7 @@ internal static class SemanticBinder
         "use_spheremap" => Flag(draw => draw.HasSphere),
         "use_subtexture" => Flag(draw => draw.HasSphere && draw.ModelMaterial.SphereMode == SphereMode.SubTexture),
         "use_toon" => Flag(draw => draw.UsesToon),
-        "EgColor" => Vector(draw => new Vector4(IsGroundShadow(draw) ? Vector3.Zero : Glow(draw), draw.Diffuse.W)),
+        "EgColor" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, ShadowAlpha(draw)) : new Vector4(Glow(draw), draw.Diffuse.W)),
         "SpcColor" => Vector(draw => new Vector4(IsGroundShadow(draw) ? Vector3.Zero : Shine(draw), Power(draw))),
         "VertexCount" => Scalar(draw => draw.State.Model.Vertices.Length),
         "SubsetCount" => Scalar(draw => draw.State.Model.Materials.Length),
@@ -316,9 +323,12 @@ internal static class SemanticBinder
 
     /// <summary>
     /// MMD draws accessories without a shader, with a light and a material for that: recorded (probe_ld, probe_la, probe_ls, probe_lw, probe_ms, probe_mw). The directed light is
-    /// white, the ambient one has 0.3 less than the light (also below 0), and the specular colour is a tenth. A model has no directed light: its toon image does that.
+    /// white, the ambient one has 0.3 less than the light (also below 0), and the specular colour is a tenth. A model has no directed light: its toon image does that. The ground shadow
+    /// of an accessory has the light of a model (sh_ld, sh_la).
     /// </summary>
-    private static Vector3 AmbientLight(DrawState draw) => draw.Frame.Light.Color - new Vector3(draw.State.Model.IsAccessory ? 0.3f : 0);
+    private static bool HasFixedLight(DrawState draw) => draw.State.Model.IsAccessory && !IsGroundShadow(draw);
+
+    private static Vector3 AmbientLight(DrawState draw) => draw.Frame.Light.Color - new Vector3(HasFixedLight(draw) ? 0.3f : 0);
 
     private static Vector3 SpecularColor(DrawState draw) => draw.MaterialState.Specular * (draw.State.Model.IsAccessory ? 0.1f : 1);
 

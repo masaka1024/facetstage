@@ -568,7 +568,7 @@ public sealed class EffectWorldTests(GpuFixture gpu)
     [InlineData("", Blue, null)]
     [InlineData("AlphaBlendEnable = true; SrcBlend = ONE; DestBlend = ONE;", "255 0 255", null)]
     [InlineData("VertexShader = NULL; PixelShader = NULL;", Blue, null)]
-    [InlineData("PixelShader = compile ps_3_0 ps();", Blue, "ps")]
+    [InlineData("PixelShader = compile ps_3_0 ps();", "0 255 0", null)]
     [InlineData("VertexShader = compile vs_3_0 vs();", Blue, "vs")]
     public void PassWithoutShaders_UsesStandard(string pass, string expected, string? warning)
     {

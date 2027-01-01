@@ -105,6 +105,7 @@ public static class PassBridge
             PsConstants = psConstants,
             Textures = [.. vsTextures, .. psTextures],
             HasAlphaTest = alphaTest,
+            Varyings = link.Varyings,
         };
     }
 
@@ -152,7 +153,7 @@ public static class PassBridge
                 var sampler = Array.Find(samplers, sampler => sampler.Name == name);
                 return new TextureSlot(
                     stage, register, register, name, sampler?.Texture, sampler?.States ?? SamplerStates.Default, kind,
-                    sampler?.Texture is null ? sampler?.Register ?? -1 : -1);
+                    sampler?.Texture is null ? sampler?.Register ?? -1 : -1, sampler?.Said ?? SamplerParts.None);
             }),
         ];
     }

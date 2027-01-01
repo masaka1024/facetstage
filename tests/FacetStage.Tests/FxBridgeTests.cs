@@ -512,8 +512,6 @@ public class FxBridgeTests(GpuFixture gpu)
 
     [Theory]
     [InlineData("VertexShader = compile vs_3_0 QuadVS();", "ピクセルシェーダー")]
-    [InlineData("PixelShader = compile ps_3_0 PS();", "頂点シェーダー")]
-    [InlineData("VertexShader = NULL; PixelShader = compile ps_3_0 PS();", "頂点シェーダー")]
     [InlineData("VertexShader = asm { vs_3_0 mov r0, v0 }; PixelShader = compile ps_3_0 PS();", "アセンブリ")]
     [InlineData("VertexShader = compile ps_3_0 QuadVS(); PixelShader = compile ps_3_0 PS();", "ps_3_0")]
     [InlineData("VertexShader = compile vs_3_0 QuadVS(1); PixelShader = compile ps_3_0 PS();", "X3013")]

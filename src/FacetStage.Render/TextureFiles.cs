@@ -274,12 +274,15 @@ internal sealed class TextureFiles(Gpu gpu, Action<string> warn, FileWatch? watc
     public GpuTexture? Load(ObjectState item, int index) => item.Model.IsScreen(index) ? Screen ?? (item.HasGroundShadow ? Black : null) : index >= 0 && PathOf(item.Model, index) is { } file ? Load(file, SmallerLevels.Gpu) : null;
 
     /// <summary>A texture whose file is missing does not count.</summary>
-    public bool HasTexture(ObjectState item, Material material) => HasImage(item, material.TextureIndex);
+    /// <param name="isStandard">
+    /// For what MMD draws itself. It makes an accessory with a shadow black where screen.bmp has nothing to show; an effect is told that there is no texture (recorded: tex_a1, sel_UseTexture).
+    /// </param>
+    public bool HasTexture(ObjectState item, Material material, bool isStandard) => HasImage(item, material.TextureIndex, isStandard);
 
     /// <summary>A sphere map or a sub texture.</summary>
-    public bool HasSphere(ObjectState item, Material material) => material.SphereMode != SphereMode.None && HasImage(item, material.SphereIndex);
+    public bool HasSphere(ObjectState item, Material material, bool isStandard) => material.SphereMode != SphereMode.None && HasImage(item, material.SphereIndex, isStandard);
 
-    private bool HasImage(ObjectState item, int index) => index >= 0 && (item.Model.IsScreen(index) ? Screen is not null || item.HasGroundShadow : PathOf(item.Model, index) is not null);
+    private bool HasImage(ObjectState item, int index, bool isStandard) => index >= 0 && (item.Model.IsScreen(index) ? Screen is not null || (isStandard && item.HasGroundShadow) : PathOf(item.Model, index) is not null);
 
     /// <summary>The toon texture of a material.</summary>
     public GpuTexture LoadToon(ModelData model, Material material) => ToonPath(model, material) is { } file && Load(file, SmallerLevels.None) is { } texture ? texture : White;

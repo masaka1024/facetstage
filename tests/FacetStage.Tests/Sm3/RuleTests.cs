@@ -123,6 +123,9 @@ public sealed partial class RuleTests(GpuFixture gpu)
         var count = RuleInputs.Values.Length;
         using var input = gpu.Gpu.Upload(count, 1, D3D9Format.A32B32G32R32F, [new FacetStage.Formats.DdsMip(count, 1, count * 16, RuleInputs.Texture)], mips: false);
         using var target = gpu.Gpu.CreateTarget(count, 1, D3D9Format.A32B32G32R32F);
+
+        // These were measured with Direct3D 9 by itself, where a sampler without a texture reads an alpha of 0. In MMD it is 1, see Gpu.
+        using var nothing = gpu.Gpu.Upload(1, 1, D3D9Format.A32B32G32R32F, [new FacetStage.Formats.DdsMip(1, 1, 16, new byte[16])], mips: false);
         using var depth = gpu.Gpu.CreateDepth(count, 1);
         gpu.Gpu.Submit(context =>
         {
@@ -143,7 +146,7 @@ public sealed partial class RuleTests(GpuFixture gpu)
 
                     foreach (var slot in shaders.Textures)
                     {
-                        context.SetTexture(slot.Stage, slot.TextureRegister, slot.Texture == "In" || slot.Sampler == "s0" ? input : null);
+                        context.SetTexture(slot.Stage, slot.TextureRegister, slot.Texture == "In" || slot.Sampler == "s0" ? input : nothing);
                         context.SetSampler(slot.Stage, slot.SamplerRegister, slot.States);
                     }
 

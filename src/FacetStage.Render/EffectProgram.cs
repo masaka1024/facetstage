@@ -265,8 +265,9 @@ internal sealed class EffectProgram : IDisposable
     }
 
     /// <summary>
-    /// MME: a pass that sets no shaders is drawn with those of MMD, and with its own render states. UNDECIDED, no recording has it: NULL as a shader, taken as
-    /// if it were not there, and a pass with only one of the two, which gets both from the standard drawing.
+    /// MME: a pass that sets no shaders is drawn with those of MMD, and with its own render states. One with only a pixel shader has got its vertex shader
+    /// already, see <see cref="StandardVertex"/>. UNDECIDED, no recording has it: NULL as a shader, taken as if it were not there, and a pass with only a
+    /// vertex shader, which gets both from the standard drawing.
     /// </summary>
     private static bool UsesStandard(FxPass pass) => pass.VertexShader is null || pass.PixelShader is null;
 
@@ -468,21 +469,48 @@ internal sealed record PreparedPass(
     /// <summary>One for each of <see cref="ShaderPair.Textures"/>.</summary>
     public GpuTexture?[] Textures { get; } = new GpuTexture?[Shaders?.Textures.Length ?? 0];
 
+    private readonly Dictionary<(MmdPass Pass, bool IsAccessory, bool HasMipmaps), SamplerStates[]> _samplers = [];
+
     /// <summary>
-    /// In the same order. Unless the effect says something else about anisotropy, it is as recorded: MMD sets 16 for the first three
-    /// samplers.
+    /// In the same order. What the effect does not say is as MMD has left it, recorded for its first three samplers; the others have the values of Direct3D 9. In the first one of them MMD has the depth from the light
+    /// while it draws with self shadow, and the toon image of a model while it draws without.
     /// </summary>
-    public SamplerStates[] Samplers { get; } = [.. (Shaders?.Textures ?? []).Select(slot =>
-        slot.States with { MaxAnisotropy = slot.States.MaxAnisotropy ?? (slot.Stage == ShaderStage.Pixel && slot.SamplerRegister < 3 ? 16 : 1) })];
+    public SamplerStates[] Samplers(MmdPass pass, bool isAccessory, bool hasMipmaps)
+    {
+        if (!_samplers.TryGetValue((pass, isAccessory, hasMipmaps), out var samplers))
+        {
+            samplers = MakeSamplers(pass, isAccessory);
+            _samplers.Add((pass, isAccessory, hasMipmaps), samplers = hasMipmaps ? samplers : WithoutMipmaps(samplers));
+        }
+
+        return samplers;
+    }
+
+    // By itself, as what it hands to Select would otherwise take memory for every draw.
+    private SamplerStates[] MakeSamplers(MmdPass pass, bool isAccessory) => [.. (Shaders?.Textures ?? []).Select(slot => slot.States.Over(slot switch
+    {
+        { Stage: ShaderStage.Vertex } or { SamplerRegister: >= 3 } => OfDirect3D,
+        { SamplerRegister: 0 } when pass == MmdPass.ObjectSs => OfShadowMap,
+        { SamplerRegister: 0 } when pass == MmdPass.Object && !isAccessory => OfToon,
+        _ => OfMmd,
+    }, slot.Said))];
+
+    private static readonly SamplerStates OfDirect3D = SamplerStates.Default with { MaxAnisotropy = 1 };
+    private static readonly SamplerStates OfMmd = new() { MagFilter = D3D9Filter.Anisotropic, MinFilter = D3D9Filter.Anisotropic, MipFilter = D3D9Filter.Anisotropic, MaxAnisotropy = 16 };
+    private static readonly SamplerStates OfToon = OfMmd with { AddressU = D3D9Address.Clamp, AddressV = D3D9Address.Clamp };
+    private static readonly SamplerStates OfShadowMap = new()
+    {
+        AddressU = D3D9Address.Clamp, AddressV = D3D9Address.Clamp, AddressW = D3D9Address.Clamp, MagFilter = D3D9Filter.Linear, MinFilter = D3D9Filter.Linear, MaxAnisotropy = 16,
+    };
 
     /// <summary>For each of <see cref="ShaderPair.Textures"/>, whether it is one of the material that is drawn.</summary>
     public bool[] HasMaterialTexture { get; init; } = [];
 
     /// <summary>
-    /// The <see cref="Samplers"/> for ミップマップ off: the textures of materials are read from their finest level, whatever the effect says. As recorded for the standard drawing (mip_off), there is no anisotropy either.
+    /// For ミップマップ off: the textures of materials are read from their finest level, whatever the effect says. As recorded for the standard drawing (mip_off), there is no anisotropy either.
     /// ASSUMED that this is the same for effects.
     /// </summary>
-    public SamplerStates[] SamplersWithoutMipmaps => field ??= [.. Samplers.Select((sampler, i) => !HasMaterialTexture[i] ? sampler : sampler with
+    private SamplerStates[] WithoutMipmaps(SamplerStates[] samplers) => [.. samplers.Select((sampler, i) => !HasMaterialTexture[i] ? sampler : sampler with
     {
         MipFilter = D3D9Filter.None, MinFilter = sampler.MinFilter == D3D9Filter.Anisotropic ? D3D9Filter.Linear : sampler.MinFilter,
     })];

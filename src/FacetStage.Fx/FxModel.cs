@@ -54,6 +54,9 @@ public sealed record FxSampler
 
     public SamplerStates States { get; init; } = SamplerStates.Default;
 
+    /// <summary>Which of the <see cref="States"/> the effect names.</summary>
+    public SamplerParts Said { get; init; }
+
     /// <summary>Whether there is a sampler_state block.</summary>
     public bool HasStates { get; init; }
 

@@ -36,6 +36,7 @@ public sealed class CommandContext
     private readonly GpuTexture?[] _targets = new GpuTexture?[PipelineCache.MaxTargets];
     private readonly StageBindings[] _stages = [new(), new()];
     private GpuTexture? _depth;
+    private bool _hasPipeline; // whether these targets had one already, see KeepEdges
     private GpuTexture? _drawDepth; // the one bound for the last draw, see DepthForDraw
     private ShaderPair? _shaders;
     private ShaderUse? _use;
@@ -132,6 +133,7 @@ public sealed class CommandContext
         colors.CopyTo(_targets);
         _depth = depth;
         _drawDepth = null;
+        _hasPipeline = false;
         _targetsSrgb = null;
         _pipeline = null;
         if (FirstTarget() is { } first)
@@ -553,9 +555,8 @@ public sealed class CommandContext
         TransitionForDraw(_use);
         BindTargets();
 
-        // DX12 fills no triangle with points, but draws their corners. A corner that several triangles have is drawn several times, as in D3D9; which side of a triangle
-        // is seen does not count, though. The effects known to draw points want both sides.
-        if (_states.FillMode == D3D9Fill.Point && topology is (PrimitiveTopology.TriangleList or PrimitiveTopology.TriangleStrip))
+        // DX12 fills no triangle with points, but draws their corners. A corner that several triangles have is drawn several times, as in D3D9.
+        if (_states.FillMode == D3D9Fill.Point && !CornerPoints.Serves(_shaders, _states) && topology is (PrimitiveTopology.TriangleList or PrimitiveTopology.TriangleStrip))
         {
             topology = PrimitiveTopology.PointList;
         }
@@ -567,13 +568,12 @@ public sealed class CommandContext
             PrimitiveTopology.PointList => PrimitiveTopologyType.Point,
             _ => throw new GpuException($"図形の種類「{topology}」には対応していません。"),
         };
-        var pipeline = _gpu.Pipelines.Get(
-            _shaders, _states,
-            new TargetFormats(_targets[0]?.Format, _targets[1]?.Format, _targets[2]?.Format, _targets[3]?.Format, _drawDepth?.Format, first.Samples),
-            _layout, kind);
+        var formats = new TargetFormats(_targets[0]?.Format, _targets[1]?.Format, _targets[2]?.Format, _targets[3]?.Format, _drawDepth?.Format, first.Samples);
+        var pipeline = _gpu.Pipelines.Get(_shaders, _states, formats, _layout, kind);
         if (!ReferenceEquals(pipeline, _pipeline))
         {
             _pipeline = pipeline;
+            KeepEdges(formats, kind);
             _list.SetPipelineState(pipeline);
             _list.OMSetStencilRef(_states.StencilRef & 0xFF);
             _list.OMSetBlendFactor(StateMapping.Colour(_states.BlendFactor));
@@ -590,6 +590,20 @@ public sealed class CommandContext
         _list.IASetVertexBuffers(0, new VertexBufferView(_vertices.Address, _vertices.Size, (uint)_layout.Stride));
         _list.IASetVertexBuffers(1, new VertexBufferView(_gpu.Zeros.GPUVirtualAddress, 16, 0));
         _list.IASetIndexBuffer(indices);
+    }
+
+    /// <summary>
+    /// The first pipeline that a target with several samples gets decides on a graphics card (Radeon AI PRO R9700) whether anything drawn there has smooth edges: after lines without smoothing nothing had. In D3D9 the
+    /// other things keep theirs (thirds), so such lines never are the first. The pipeline that is needs no draw.
+    /// </summary>
+    private void KeepEdges(TargetFormats formats, PrimitiveTopologyType kind)
+    {
+        if (!_hasPipeline && formats.Samples > 1 && _states is { FillMode: D3D9Fill.Wireframe, MultisampleAntialias: true })
+        {
+            _list.SetPipelineState(_gpu.Pipelines.Get(_shaders!, _states with { FillMode = D3D9Fill.Solid }, formats, _layout, kind));
+        }
+
+        _hasPipeline = true;
     }
 
     /// <summary>The depth buffer if the draw uses it and DX12 can bind it to these targets.</summary>

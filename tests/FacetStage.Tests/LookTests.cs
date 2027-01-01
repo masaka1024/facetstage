@@ -32,58 +32,22 @@ public sealed class LookTests(GpuFixture gpu, FilmShaders shaders) : IClassFixtu
         gpu.CheckDebugLayer();
     }
 
-    /// <summary>
-    /// NOT within the limits of all other pictures, and no proof that the picture is right: without a background only the pixels of the lines count, and there the mean is 4.61 (limit 2) and the opacity differs by 1.25
-    /// (limit 1). This only watches that it gets no worse. The recording is from MMD with Vulkan: its lines were drawn by DXVK with the driver of AMD, which has no exactly rectangular lines (rectangularLines : 0). In it
-    /// some nearly level lines have only one row of pixels, with 5 to 7 of 8 samples, and lack the rest in the row beside; a line of one pixel has all 8, and so do ours.
-    /// </summary>
+    /// <summary>Without a background only the pixels of the lines count, so this is stricter than the whole picture.</summary>
     [Fact]
-    public void Wireframe_WithoutBackground_MissesTheLimits_ButGetsNoWorse()
+    public void Wireframe_WithoutBackground_MatchesMmd()
     {
         var (expected, actual) = Wires("wire_no_back.png");
         var pixels = Enumerable.Range(0, expected.Width * expected.Height);
         var result = ImageCompare.Compare(expected, actual, [.. pixels.Select(p => Opacity(expected, p) > 0 || Opacity(actual, p) > 0)]);
         var opacity = pixels.Average(p => (double)Math.Abs(Opacity(expected, p) - Opacity(actual, p)));
-        var whole = ImageCompare.Compare(expected, actual, [.. pixels.Select(p => Opacity(expected, p) == 255 && Opacity(actual, p) == 255)]);
-        TestContext.Current.TestOutputHelper!.WriteLine($"{result}, opacity {opacity:F3}. Where both are opaque: mean {whole.MaskedMean:F3} of {whole.MaskPixels}");
-        Assert.True(result is { MaskedMean: <= 4.7, WorstBlock: <= 9 } && opacity <= 1.3, $"Worse than it was: {result}, opacity {opacity:F3}");
-        Assert.Equal(0, Astray(expected, actual));
-        Assert.Equal(0, Astray(actual, expected));
+        Assert.True(result is { MaskedMean: <= 0.5, WorstBlock: <= 3 } && opacity <= 0.1, $"{result}, opacity {opacity:F3}");
         gpu.CheckDebugLayer();
 
         static int Opacity(Image image, int pixel) => image.Rgba[(pixel * 4) + 3];
-
-        // How many pixels of one have nothing of the other beside them.
-        static int Astray(Image one, Image other) => Enumerable.Range(0, one.Width * one.Height).Count(p => Opacity(one, p) > 0 && !Enumerable.Range(0, 9).Any(n =>
-            (p % one.Width) + (n % 3) - 1 is var x && (p / one.Width) + (n / 3) - 1 is var y && x >= 0 && x < one.Width && y >= 0 && y < one.Height && Opacity(other, (y * one.Width) + x) > 0));
-    }
-
-    /// <summary>Without lines of one pixel there are still lines, only wider, and whoever switches them on is told.</summary>
-    [Fact]
-    public void Wireframe_WithoutNarrowLines_IsDrawn_AndTold()
-    {
-        using var warp = Gpu.Create(debug: gpu.Gpu.DebugActive, warp: true);
-        warp.Pipelines.HasNarrowLines = false;
-        using var folder = new TempFolder();
-        using var window = new PlayerWindow(warp, Path.Combine(folder.Path, "settings.json"), null, folder.Path);
-        window.Open(ProjectPlayTests.Write(folder, "a"));
-        window.WaitForPictures(2);
-        var filled = window.Picture().Rgba;
-        window.Run(Command.Wireframe);
-        window.WaitForPictures(2);
-        Assert.Equal(Texts.LinesAreWide, window.Get(form => form.Notice.Message));
-        Assert.False(filled.AsSpan().SequenceEqual(window.Picture().Rgba));
-        window.Run(Command.Wireframe);
-        Assert.Equal("", window.Get(form => form.Notice.Message));
-        warp.Pipelines.HasNarrowLines = true;
-        window.Run(Command.Wireframe);
-        Assert.Equal("", window.Get(form => form.Notice.Message));
-        Assert.Null(window.Session.Failure);
     }
 
     private (Image Expected, Image Actual) Wires(string file)
     {
-        Assert.SkipUnless(gpu.Gpu.Pipelines.HasNarrowLines, "このWindowsかグラフィックボードでは、線の太さをMMDに合わせられません。");
         var recording = RestRecordings.Get("look");
         var project = BackdropTests.Open(recording.PathOf("before.pmm"), settings => file switch
         {
@@ -252,7 +216,6 @@ public sealed class LookTests(GpuFixture gpu, FilmShaders shaders) : IClassFixtu
     [Fact]
     public async Task Wireframe_IsInPictures()
     {
-        Assert.SkipUnless(gpu.Gpu.Pipelines.HasNarrowLines, "このWindowsかグラフィックボードでは、線の太さをMMDに合わせられません。");
         var recording = RestRecordings.Get("look");
         await using var stand = await Stand.Open(gpu.Gpu, () => ProjectFiles.Open(recording.PathOf("before.pmm")));
         stand.Session.Options = PlayOptions.Usual with { IsWireframe = true };

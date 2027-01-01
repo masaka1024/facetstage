@@ -20,7 +20,7 @@ public sealed record SamplerStates
     /// <summary>The most detailed level that may be used.</summary>
     public int MaxMipLevel { get; init; }
 
-    /// <summary>Null when the effect does not say: Direct3D 9 has 1, but MMD changes that for its first samplers.</summary>
+    /// <summary>Null is 1, as in Direct3D 9.</summary>
     public int? MaxAnisotropy { get; init; }
 
     /// <summary>
@@ -28,4 +28,29 @@ public sealed record SamplerStates
     /// renderer passes it on where it binds the texture.
     /// </summary>
     public bool SrgbTexture { get; init; }
+
+    /// <summary>These where <paramref name="said"/> has them, and the others from <paramref name="start"/>: Direct3D 9 leaves a state that an effect does not name as it is.</summary>
+    public SamplerStates Over(SamplerStates start, SamplerParts said) => new()
+    {
+        AddressU = From(SamplerParts.AddressU, said, start).AddressU,
+        AddressV = From(SamplerParts.AddressV, said, start).AddressV,
+        AddressW = From(SamplerParts.AddressW, said, start).AddressW,
+        BorderColor = From(SamplerParts.BorderColor, said, start).BorderColor,
+        MagFilter = From(SamplerParts.MagFilter, said, start).MagFilter,
+        MinFilter = From(SamplerParts.MinFilter, said, start).MinFilter,
+        MipFilter = From(SamplerParts.MipFilter, said, start).MipFilter,
+        MipMapLodBias = From(SamplerParts.MipMapLodBias, said, start).MipMapLodBias,
+        MaxMipLevel = From(SamplerParts.MaxMipLevel, said, start).MaxMipLevel,
+        MaxAnisotropy = From(SamplerParts.MaxAnisotropy, said, start).MaxAnisotropy,
+        SrgbTexture = From(SamplerParts.SrgbTexture, said, start).SrgbTexture,
+    };
+
+    private SamplerStates From(SamplerParts part, SamplerParts said, SamplerStates start) => (said & part) != 0 ? this : start;
+}
+
+/// <summary>The sampler states by their names in an effect.</summary>
+[Flags]
+public enum SamplerParts
+{
+    None = 0, AddressU = 1, AddressV = 2, AddressW = 4, BorderColor = 8, MagFilter = 16, MinFilter = 32, MipFilter = 64, MipMapLodBias = 128, MaxMipLevel = 256, MaxAnisotropy = 512, SrgbTexture = 1024,
 }

@@ -13,6 +13,8 @@ public class FormatTableTests
     [InlineData("R16F", Format.R16_Float)]
     [InlineData("R32F", Format.R32_Float)]
     [InlineData("G16R16F", Format.R16G16_Float)]
+    [InlineData("G16R16", Format.R16G16_UNorm)]
+    [InlineData("A16B16G16R16", Format.R16G16B16A16_UNorm)]
     [InlineData("G32R32F", Format.R32G32_Float)]
     [InlineData("L8", Format.R8_UNorm)]
     [InlineData("A8L8", Format.R8G8_UNorm)]

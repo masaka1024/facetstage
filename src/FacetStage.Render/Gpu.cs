@@ -75,8 +75,8 @@ public sealed partial class Gpu : IDisposable
                 ViewDimension = RenderTargetViewDimension.Texture2D,
             }, NoTarget.Handle);
 
-            // What D3D9 reads from a sampler without a texture; alpha is 0 too (measured).
-            var black = Own(Upload(new Image(1, 1, [0, 0, 0, 0])));
+            // What MMD reads from a sampler without a texture (recorded: tex_t1, tex_s1, tex_a1). Some effects draw nothing where the alpha is 0. The Direct3D 9 of Windows gave an alpha of 0 when it was measured by itself.
+            var black = Own(Upload(new Image(1, 1, [0, 0, 0, 255])));
             NoTexture = black.ShaderView(false);
 
             // Nobody asks for it as a texture, so no draw would ever take it out of the state it was filled in.
