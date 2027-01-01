@@ -65,7 +65,8 @@ public static class MotionFiles
             }
         }
 
-        return EditRules.WithReach(document, KeyEdits.EditShown(document, new KeyPasting(keys)));
+        // Expressions alone move no bone.
+        return EditRules.WithReach(document, KeyEdits.EditShown(motion.Bones.IsEmpty && motion.Display.IsEmpty ? document : document.PutAnew(), new KeyPasting(keys)));
 
         int At(VmdKey key) => FrameOf(key, frame);
     }
@@ -236,7 +237,7 @@ public static class MotionFiles
 
         var source = document.Models[model];
         document = document with { Models = document.Models.SetItem(model, source with { Now = source.Now with { Bones = now.MoveToImmutable() } }) };
-        return KeySelection.Bones(document, model, found, SelectMode.Add);
+        return KeySelection.Bones(document.PutAnew(), model, found, SelectMode.Add);
     }
 
     /// <summary>How the selected bones stand. No expressions, as in MMD.</summary>

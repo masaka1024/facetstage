@@ -365,7 +365,21 @@ public sealed class WorkProjectTests
         var emm = new Emm(@"C:\mmd", new Project { Accessories = { a, b } });
         emm.Offscreen("Map", a.Path, [(b.Path, @"C:\mmd\b.fx")], [(b.Path, 3, @"C:\mmd\c.fx"), (b.Path, 1, @"C:\mmd\d.fx")]);
 
-        Assert.EndsWith("Owner = Acs1\r\nAcs1.show = false\r\nAcs2 = b.fx\r\nAcs2[1] = d.fx\r\nAcs2[3] = c.fx\r\n\r\n", emm.ToString());
+        Assert.EndsWith("Owner = Acs1\r\nAcs1.show = false\r\nAcs2 = b.fx\r\nAcs2.show = true\r\nAcs2[1] = d.fx\r\nAcs2[3] = c.fx\r\n\r\n", emm.ToString());
+    }
+
+    /// <summary>
+    /// ray-mmd hides in EnvLightMap all whose names are not like sky*box*.*. MME wrote this line for Time of day.pmx when it got an effect there; without
+    /// it nothing lights the scene, and what is transparent glows.
+    /// </summary>
+    [Fact]
+    public void Emm_ShowsWhatHasAnEffect_AlsoWhenTheTargetHidesItByItself()
+    {
+        var (ray, sky) = (new ProjectAccessory(@"C:\mmd\ray.x"), new ProjectAccessory(@"C:\mmd\Time of day.x"));
+        var emm = new Emm(@"C:\mmd", new Project { Accessories = { ray, sky } });
+        emm.Offscreen("EnvLightMap", ray.Path, (sky.Path, @"C:\mmd\Time of lighting.fx"));
+
+        Assert.EndsWith("Owner = Acs1\r\nAcs1.show = false\r\nAcs2 = Time of lighting.fx\r\nAcs2.show = true\r\n\r\n", emm.ToString());
     }
 
     /// <summary>A film as MMD writes it: pieces of sound between the pictures.</summary>

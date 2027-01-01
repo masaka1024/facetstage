@@ -130,6 +130,7 @@ public sealed class ProjectPlayer
         }
 
         Physics.Use(project);
+        _isPhysicsNew |= project.Document.IsPutAnewSince(before.Project.Document);
         (_project, _models, _accessories) = (project, before.Models, before.Accessories);
         TakeObjects(project);
         _objects = Arrange();
@@ -222,7 +223,8 @@ public sealed class ProjectPlayer
     public void Jump() => _shown = null;
 
     /// <summary>
-    /// The project after an edit; it counts from the next picture on. Physics goes on from where it is, except when its mode or its floor was changed: then it begins anew.
+    /// The project after an edit; it counts from the next picture on. Physics goes on from where it is, except when its mode or its floor was changed, or
+    /// a motion or a pose came out of a file (<see cref="Formats.PmmDocument.PutAnew"/>): then it begins anew.
     /// ASSUMED: that MMD does so too with another mode or floor.
     /// </summary>
     /// <param name="project">Made with <see cref="Project.With"/> of the present one, or with <see cref="Project.For"/>: with other objects physics begins anew, and those that stay are the same.</param>
@@ -252,6 +254,7 @@ public sealed class ProjectPlayer
             Physics.Use(project);
         }
 
+        _isPhysicsNew |= project.Document.IsPutAnewSince(_project.Document);
         var hasOtherEffects = project.Effects != _project.Effects || project.EffectsBeside != _project.EffectsBeside;
         _project = project;
         for (var i = 0; i < _models.Length; i++)

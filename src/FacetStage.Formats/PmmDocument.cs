@@ -52,6 +52,15 @@ public sealed record PmmDocument
     /// <summary>Whether both were made from the same document by edits, however much these have changed. Another one that was read from the same file, or a new one, is another.</summary>
     public bool IsOfSameProject(PmmDocument other) => _origin == other._origin;
 
+    /// <summary>Goes from edit to edit, until a model is put somewhere at once. Compared as <see cref="_origin"/>.</summary>
+    private object Placing { get; init; } = new();
+
+    /// <summary>The same, but a model has come to its pose at once and not by moving, as with a motion out of a file: hair and clothes must not be drawn there from where they were.</summary>
+    public PmmDocument PutAnew() => this with { Placing = new() };
+
+    /// <summary>Whether <see cref="PutAnew"/> lies between the two, in either direction: also when it is undone.</summary>
+    public bool IsPutAnewSince(PmmDocument other) => Placing != other.Placing;
+
     /// <summary>
     /// The model that a parent or the camera means by a number, or null. The model may be a missing one; then nothing else takes
     /// its place. They mean <see cref="PmmModel.Number"/> and not the position. The two differ after a model was deleted in MMD, and the recording model_delete
