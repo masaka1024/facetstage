@@ -170,8 +170,8 @@ internal sealed class EffectProgram : IDisposable
         _techniques.Clear();
     }
 
-    /// <summary>Compiles all passes of a technique, or finds what was compiled before.</summary>
-    /// <exception cref="FxException">One of the passes cannot be used, or something else of the effect.</exception>
+    /// <summary>Compiles the passes of a technique that are ever drawn, or finds what was compiled before.</summary>
+    /// <exception cref="FxException">One of them cannot be used, or something else of the effect.</exception>
     public PreparedTechnique Prepare(FxTechnique technique)
     {
         // Every object that uses the effect asks, and a shader the compiler does not get done with costs a minute.
@@ -187,8 +187,9 @@ internal sealed class EffectProgram : IDisposable
 
         try
         {
-            var pairs = CompileAll(technique.Passes);
-            prepared = new PreparedTechnique(technique.Name, Script(technique.Annotations), [.. technique.Passes.Zip(pairs, Prepare)]);
+            var script = Script(technique.Annotations);
+            var passes = Drawn(technique.Passes, script);
+            prepared = new PreparedTechnique(technique.Name, script, [.. passes.Zip(CompileAll(passes), Prepare)]);
         }
         catch (FxException error) when (error.HostFailure is null or { IsLasting: true })
         {
@@ -203,6 +204,21 @@ internal sealed class EffectProgram : IDisposable
         }
 
         return prepared;
+    }
+
+    /// <summary>
+    /// The passes the script names, or all without a script. The others may be ones that cannot be compiled: the "Clone" effects keep one whose size is 0
+    /// until the user switches it on. D3DX9_43 refuses such a file as a whole (measured); here it can be used on purpose.
+    /// </summary>
+    private static FxPass[] Drawn(FxPass[] passes, ScriptCommand[]? script)
+    {
+        if (script is null)
+        {
+            return passes;
+        }
+
+        var named = script.Where(command => command.Op == ScriptOp.Pass).Select(command => PreparedTechnique.Find(passes, pass => pass.Name, command.Argument)).ToHashSet();
+        return Array.FindAll(passes, named.Contains);
     }
 
     /// <summary>
@@ -376,10 +392,32 @@ internal sealed class EffectProgram : IDisposable
 }
 
 /// <param name="Script">Null when there is none: then all passes run in order.</param>
+/// <param name="Passes">Only those that are ever drawn.</param>
 internal sealed record PreparedTechnique(string Name, ScriptCommand[]? Script, PreparedPass[] Passes)
 {
     /// <summary>Whether one of the passes is drawn with the shaders of the standard drawing.</summary>
     public bool NeedsStandard { get; } = Array.Exists(Passes, pass => pass.Shaders is null);
+
+    /// <summary>The first pass of this name, or the first that differs from it only in letter case.</summary>
+    public static T? Find<T>(T[] passes, Func<T, string> nameOf, string name)
+        where T : class
+    {
+        return In(StringComparison.Ordinal) ?? In(StringComparison.OrdinalIgnoreCase);
+
+        // Scripts ask in every frame: nothing may be made for that.
+        T? In(StringComparison comparison)
+        {
+            foreach (var pass in passes)
+            {
+                if (nameOf(pass).Equals(name, comparison))
+                {
+                    return pass;
+                }
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>For each LoopByCount of the script where its LoopEnd is; the end of the script if that is missing (chosen).</summary>
     public int[] LoopEnds { get; } = FindLoopEnds(Script ?? []);

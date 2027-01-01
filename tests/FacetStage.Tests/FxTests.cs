@@ -208,6 +208,57 @@ public class FxTests
         Assert.Equal("x", pass.Annotations.Find("Script"));
     }
 
+    /// <summary>Between the other settings, in the order they are written: the last one counts.</summary>
+    [Fact]
+    public void StateBlock_StandsForWhatIsInIt()
+    {
+        using var files = new FxFiles();
+        var effect = files.Load("""
+            float4 VS(float4 p : POSITION, uniform bool a) : POSITION { return a ? p : 0; }
+            float4 PS() : COLOR0 { return 1; }
+            stateblock Inner = stateblock_state { ZEnable = false; CullMode = NONE; };
+            StateBlock Outer = stateblock_state
+            {
+              StateBlock = <Inner>;
+              CullMode = CW; AlphaBlendEnable = false;
+              VertexShader = compile vs_3_0 VS(true);
+              PixelShader = compile ps_3_0 PS();
+            };
+            technique T
+            {
+              pass A { StateBlock = (Outer); }
+              pass B { ZEnable = true; PixelShader = NULL; StateBlock = Outer; AlphaBlendEnable = true; VertexShader = compile vs_3_0 VS(false); }
+              pass C { StateBlock = (Inner); PixelShader = compile ps_3_0 PS(); }
+              pass D { StateBlock = (Outer); PixelShader = NULL; }
+            }
+            """);
+        Assert.Empty(effect.Warnings);
+        Assert.Empty(effect.Params);
+        var passes = effect.Techniques[0].Passes;
+        string[] expected =
+        [
+            "VS(true) PS CullMode=2 AlphaBlendEnable=0 ZEnable=0", "VS(false) PS CullMode=2 AlphaBlendEnable=1 ZEnable=0",
+            "() PS CullMode=1 ZEnable=0", "VS(true)  CullMode=2 AlphaBlendEnable=0 ZEnable=0",
+        ];
+        string[] states = ["CullMode", "AlphaBlendEnable", "ZEnable"];
+        Assert.Equal(expected, passes.Select(pass => $"{pass.VsEntry}({string.Join(',', pass.VsArgs)}) {pass.PsEntry}"
+            + string.Concat(states.Select(pass.RenderStates.Find).OfType<RenderStateSetting>().Select(setting => $" {states.First(name => name.Equals(setting.Name, StringComparison.OrdinalIgnoreCase))}={setting.Value}"))));
+        Assert.NotEmpty(PassBridge.Compile(effect, passes[0], files.Cache, EffectCompiler.Default, TestContext.Current.CancellationToken).Identity);
+    }
+
+    /// <summary>The one further down is not known yet, as for D3DX.</summary>
+    [Theory]
+    [InlineData("StateBlock = (Missing);")]
+    [InlineData("StateBlock = 5;")]
+    [InlineData("StateBlock = (Later);")]
+    public void StateBlock_Unknown_IsLeftOutWithAWarning(string state)
+    {
+        using var files = new FxFiles();
+        var effect = files.Load($"technique T {{ pass A {{ {state} ZEnable = false; }} }}\nstateblock Later = stateblock_state {{ CullMode = NONE; }};");
+        Assert.Contains("StateBlock", Assert.Single(effect.Warnings));
+        Assert.Equal("ZENABLE", Assert.Single(effect.Techniques[0].Passes[0].RenderStates.Settings).Name);
+    }
+
     [Theory]
     [InlineData("shift_jis", false)]
     [InlineData("utf-8", false)]

@@ -52,9 +52,35 @@ internal sealed partial class FxParser
 
         var name = _reader.Current.Kind == TokenKind.Word ? _reader.Next().Text : "";
         var annotations = _reader.Current.Is('<') ? ReadAnnotations() : [];
-        ShaderCall? vertex = null;
-        ShaderCall? pixel = null;
-        var settings = new List<RenderStateSetting>();
+        var states = ReadStates();
+        return new FxPass
+        {
+            Name = name,
+            Annotations = annotations,
+            VertexShader = states.Vertex?.Call,
+            PixelShader = states.Pixel?.Call,
+            RenderStates = new RenderStateBlock([.. states.Settings]),
+            File = _source.Files[start.File],
+            Line = start.Line,
+        };
+    }
+
+    /// <summary>"Name = stateblock_state { ... };" after the word stateblock. Anything else there means nothing and is left out.</summary>
+    private void ReadStateBlock()
+    {
+        var name = _reader.ExpectWord("変数の名前");
+        if (_reader.Accept('=') && _reader.AcceptWord("stateblock_state"))
+        {
+            Symbols.StateBlocks[name] = ReadStates();
+        }
+
+        _reader.Until(';');
+        _reader.Expect(';');
+    }
+
+    private PassStates ReadStates()
+    {
+        var states = new PassStates();
         _reader.Expect('{');
         while (!_reader.Accept('}'))
         {
@@ -68,11 +94,22 @@ internal sealed partial class FxParser
             _reader.Expect(';');
             if (state.Equals("VertexShader", StringComparison.OrdinalIgnoreCase) && index is null)
             {
-                vertex = ReadShader(value, place);
+                states.Vertex = new ShaderSetting(ReadShader(value, place));
             }
             else if (state.Equals("PixelShader", StringComparison.OrdinalIgnoreCase) && index is null)
             {
-                pixel = ReadShader(value, place);
+                states.Pixel = new ShaderSetting(ReadShader(value, place));
+            }
+            else if (state.Equals("StateBlock", StringComparison.OrdinalIgnoreCase) && index is null)
+            {
+                if (Unwrap(value) is [{ Kind: TokenKind.Word, Text: var block }] && Symbols.StateBlocks.TryGetValue(block, out var known))
+                {
+                    states.Set(known);
+                }
+                else
+                {
+                    Warn(place, $"状態「StateBlock」の値「{Text(value)}」が分かりません。無視します。");
+                }
             }
             else if (index is not null || RenderStateTable.Find(state) is not { } definition)
             {
@@ -83,21 +120,11 @@ internal sealed partial class FxParser
             }
             else if (ReadState(definition, value, place) is { } setting)
             {
-                settings.RemoveAll(other => other.Name == setting.Name);
-                settings.Add(setting);
+                states.Set(setting);
             }
         }
 
-        return new FxPass
-        {
-            Name = name,
-            Annotations = annotations,
-            VertexShader = vertex,
-            PixelShader = pixel,
-            RenderStates = new RenderStateBlock([.. settings]),
-            File = _source.Files[start.File],
-            Line = start.Line,
-        };
+        return states;
     }
 
     private (Token Place, string Name, string? Index) ReadStateName()

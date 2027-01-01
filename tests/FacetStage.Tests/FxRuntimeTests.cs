@@ -770,6 +770,32 @@ public sealed class FxRuntimeTests(GpuFixture gpu)
         gpu.CheckDebugLayer();
     }
 
+    /// <summary>"negi[effect.fx].x" is in the documentation of MME. Other things in brackets are only part of the name.</summary>
+    [Theory]
+    [InlineData("a[green.fx].pmx", "green.fx", null, Green)]
+    [InlineData("a [1] [Green.FX].pmx", "green.fx", null, Green)]
+    [InlineData("a[green.fx].pmx", "green.fx", "a[green.fx].fx", Green)]
+    [InlineData("a[missing.fx].pmx", "a[missing.fx].fx", null, Green)]
+    [InlineData("a[v2].pmx", "a[v2].fx", null, Green)]
+    [InlineData("a[green.fx]b.pmx", "green.fx", null, Blue)]
+    [InlineData("green.fx].pmx", "green.fx", null, Blue)]
+    [InlineData("a[.fx].pmx", ".fx", null, Blue)]
+    [InlineData("a[green].pmx", "green.fx", null, Blue)]
+    public void EffectInTheName_IsTakenByItself(string model, string green, string? red, string expected)
+    {
+        using var scene = new FxScene(gpu);
+        scene.Files.Write(green, Solid("0, 1, 0, 1"));
+        if (red is not null)
+        {
+            scene.Files.Write(red, Solid("1, 0, 0, 1"));
+        }
+
+        scene.Add(model);
+        Assert.Equal([expected], scene.Render());
+        Assert.Empty(scene.Renderer.Warnings);
+        gpu.CheckDebugLayer();
+    }
+
     [Fact]
     public void MaterialEffect_ReplacesOnlyItsMaterials()
     {

@@ -1,5 +1,6 @@
 using FacetStage.Edit;
 using FacetStage.Formats;
+using FacetStage.Scene;
 
 namespace FacetStage.Viewer;
 
@@ -198,7 +199,7 @@ internal sealed class ModelSaving(PlayerSession session, Editor editor, Question
         editor.Settle();
         var (before, notes) = (editor.Edit!.Document, new List<string>());
         editor.Do(Texts.UsingNewModel, (ProjectContent content) => saved.Aggregate(content, (all, s) => ModelDraftEdits.Use(all, PlaceOf(editor.Project!, s.Number)!.Value, s.File, s.Data, session.AutomaticEffects,
-            File.Exists(Path.ChangeExtension(s.File, ".emd")) || File.Exists(Path.ChangeExtension(s.File, ".fx")), notes)));
+            File.Exists(Path.ChangeExtension(s.File, ".emd")) || NamedEffect.Find(s.File) is not null, notes)));
         if (editor.Edit is { } edit && !ReferenceEquals(edit.Document, before))
         {
             tell(Texts.Lines([.. saved.Select(s => Texts.ModelIsUsed(Path.GetFileName(s.File))), .. notes.Distinct()]));

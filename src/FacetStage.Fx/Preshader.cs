@@ -28,7 +28,7 @@ internal sealed partial class Preshader
     private enum Op
     {
         Mov = 0x100, Neg = 0x101, Rcp = 0x103, Frc = 0x104, Exp = 0x105, Log = 0x106, Rsq = 0x107, Sin = 0x108, Cos = 0x109, Asin = 0x10A, Acos = 0x10B, Atan = 0x10C,
-        Min = 0x200, Max = 0x201, Lt = 0x202, Ge = 0x203, Add = 0x204, Mul = 0x205, Atan2 = 0x206, Cmp = 0x300, Dot = 0x500, DotSwizzle = 0x70E,
+        Min = 0x200, Max = 0x201, Lt = 0x202, Ge = 0x203, Add = 0x204, Mul = 0x205, Atan2 = 0x206, Cmp = 0x300, Dot = 0x500, Noise = 0x502, DotSwizzle = 0x70E,
     }
 
     /// <param name="At">In numbers, not registers.</param>
@@ -110,11 +110,11 @@ internal sealed partial class Preshader
         var results = new HashSet<int>();
         foreach (var (op, scalar, count, sources, destination) in _code)
         {
-            // A scalar product writes one number, whatever its count says; the temporaries behind it stay as they are.
+            // A scalar product or a noise writes one number, whatever its count says; the temporaries behind it stay as they are.
             var isDot = op is Op.Dot or Op.DotSwizzle;
-            for (var i = 0; i < (isDot ? 1 : count); i++)
+            for (var i = 0; i < (isDot || op == Op.Noise ? 1 : count); i++)
             {
-                var wild = op is Op.Rcp or Op.Rsq or Op.Exp or Op.Asin or Op.Acos
+                var wild = op is Op.Rcp or Op.Rsq or Op.Exp or Op.Asin or Op.Acos or Op.Noise
                     || (isDot
                         ? sources.Any(source => Enumerable.Range(source.At, op == Op.Dot ? count : 1).Any(place => IsWild(source, place)))
                         : sources.Where((source, k) => IsWild(source, source.At + (scalar && k == 0 ? 0 : i))).Any());
@@ -176,6 +176,17 @@ internal sealed partial class Preshader
                 }
 
                 Write(destination, 0, sum, floats, bools, temps);
+                continue;
+            }
+
+            if (op == Op.Noise)
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    values[i] = i < count ? Read(sources[0], scalar ? 0 : i, input, temps) : 0;
+                }
+
+                Write(destination, 0, PerlinNoise.At((float)values[0], (float)values[1], (float)values[2]), floats, bools, temps);
                 continue;
             }
 

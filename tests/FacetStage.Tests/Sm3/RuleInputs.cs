@@ -56,6 +56,7 @@ internal static class RuleInputs
     /// What HLSL does not write, made by changing the code or the literals of a compiled effect. Indices: a parameter
     /// with a fraction read as a register number, other places in a table, literals with a fraction or beyond 32 bits.
     /// Last...: the last bits of functions that HLSL computes in another way itself, put in the place of exp2.
+    /// Noise...: as HLSL writes them, only in D3DX there is nothing else that could compute them.
     /// </summary>
     public static readonly (string Name, string Code, uint[] From, uint[] To)[] Changes =
     [
@@ -79,6 +80,14 @@ internal static class RuleInputs
         ("LastAsin", "frac(exp2(Index * 0.01971435546875) * 35184372088832.0)", [0x10500001], [0x10A00001]),
         ("LastAcos", "frac(exp2(Index * 0.026462554931640625) * 35184372088832.0)", [0x10500001], [0x10B00001]),
         ("LastAtan", "frac(exp2(Index * 0.0234375) * 35184372088832.0)", [0x10500001], [0x10C00001]),
+        ("Noise", "noise(P.x)", [0x50200001], [0x50200001]),
+        ("Noise2", "noise(P.xy)", [0x50200002], [0x50200002]),
+        ("Noise3", "noise(P.xyz)", [0x50200003], [0x50200003]),
+        ("Noise4", "noise(P)", [0x50200004], [0x50200004]),
+        ("NoiseOrdinary", "noise(float3(Index * 1.375 - 9, Index * 0.6875, Index * -2.125))", [0x50200003], [0x50200003]),
+        ("NoiseFar", "noise(float2(Index * 977.25, Index * -641.875))", [0x50200002], [0x50200002]),
+        ("NoiseCell", "noise(float3(Index * 9 + 0.5, Index * 17 + 0.25, Index * 5 + 0.75))", [0x50200003], [0x50200003]),
+        ("NoiseIntoOther", "noise(noise(Index * 0.375) * 9 + 0.125)", [0x50200001], [0x50200001]),
     ];
 
     private const uint CodeTag = 0x434C5846;

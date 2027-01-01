@@ -253,6 +253,13 @@ internal sealed partial class FxParser
             return;
         }
 
+        if (type.Name.Equals("stateblock", StringComparison.OrdinalIgnoreCase))
+        {
+            ReadStateBlock();
+            Symbols.EffectOnly.Add((start.Start, _reader.EndOfLast));
+            return;
+        }
+
         if (_reader.Peek().Is('('))
         {
             SkipFunction();

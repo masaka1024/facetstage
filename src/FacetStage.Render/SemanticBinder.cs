@@ -209,12 +209,14 @@ internal static class SemanticBinder
         var isLight = "Light".Equals(parameter.Annotations.Find("Object") as string, StringComparison.OrdinalIgnoreCase);
         return FindMatrix(semantic, isLight) is { } matrix ? Matrix(parameter, matrix) : semantic switch
         {
-            "DIFFUSE" or "AMBIENT" or "SPECULAR" when isLight => Vector(draw => new Vector4(draw.Frame.Light.Color, 1)),
-            "DIFFUSE" => Vector(draw => draw.Diffuse),
-            "AMBIENT" => Vector(draw => draw.Diffuse), // MMD gives Direct3D the diffuse colour as ambient and the ambient one as emissive.
-            "EMISSIVE" => Vector(draw => new Vector4(draw.MaterialState.Ambient, Alpha(draw))),
-            "SPECULAR" => Vector(draw => new Vector4(draw.MaterialState.Specular, Alpha(draw))),
-            "SPECULARPOWER" => Scalar(draw => MathF.Max(draw.MaterialState.SpecularPower, 0.1f)), // Recorded: 0 arrives as 0.1.
+            "DIFFUSE" when isLight => Vector(draw => new Vector4(draw.State.Model.IsAccessory ? Vector3.One : Vector3.Zero, 1)),
+            "AMBIENT" when isLight => Vector(draw => new Vector4(AmbientLight(draw), 1)),
+            "SPECULAR" when isLight => Vector(draw => new Vector4(draw.Frame.Light.Color, 1)),
+            "DIFFUSE" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, 0.5f) : draw.Diffuse),
+            "AMBIENT" => Vector(draw => IsGroundShadow(draw) ? Vector4.One : AmbientColor(draw)), // MMD gives Direct3D the diffuse colour as ambient and the ambient one as emissive.
+            "EMISSIVE" => Vector(draw => IsGroundShadow(draw) ? default : new Vector4(draw.MaterialState.Ambient, Alpha(draw))),
+            "SPECULAR" => Vector(draw => IsGroundShadow(draw) ? new Vector4(0, 0, 0, 1) : new Vector4(SpecularColor(draw), Alpha(draw))),
+            "SPECULARPOWER" => Scalar(Power),
             "TOONCOLOR" => Vector(draw => new Vector4(draw.Textures.ToonColor(draw.State.Model, draw.ModelMaterial), 1)),
             "EDGECOLOR" => Vector(draw => draw.EdgeColor),
             "GROUNDSHADOWCOLOR" => Vector(draw => draw.GroundShadowColor),
@@ -278,10 +280,22 @@ internal static class SemanticBinder
 
     private static float ToFloat(object? value) => value is null or string ? 0 : Convert.ToSingle(value, CultureInfo.InvariantCulture);
 
+    /// <summary>Recorded: 0 arrives as 0.1.</summary>
+    private static float Power(DrawState draw) => MathF.Max(IsGroundShadow(draw) ? 0 : draw.MaterialState.SpecularPower, 0.1f);
+
+    /// <summary>
+    /// MMD draws the ground shadow with a D3DMATERIAL9 of its own, the same for every material: see the recorded frames. That effects get it too shows in es_ssao among the
+    /// recordings of effects, where ambient and emissive colour give the usual shadow. ASSUMED for accessories, of which no such draw was recorded.
+    /// </summary>
+    private static bool IsGroundShadow(DrawState draw) => draw.Pass == MmdPass.Shadow;
+
     /// <summary>What a recorded D3DMATERIAL9 has as alpha of its specular and emissive colour.</summary>
     private static float Alpha(DrawState draw) => draw.State.Model.IsAccessory ? 1 : 0;
 
-    /// <summary>The parameters MME sets for their name alone.</summary>
+    /// <summary>
+    /// The parameters that are set for their name alone: by MME, and the two colours by MMD, which gives them to its own shader. They are not in the manual of MME.
+    /// Recorded for a model and three accessories under a coloured light (probe_eg, probe_spc, probe_pow) and, black, for the ground shadow of a model (es_pmx).
+    /// </summary>
     private static ValueSource? ByName(string name) => name switch
     {
         "parthf" => Flag(draw => draw.Frame.ShadowMode == ShadowMode.Mode2),
@@ -293,10 +307,29 @@ internal static class SemanticBinder
         "use_spheremap" => Flag(draw => draw.HasSphere),
         "use_subtexture" => Flag(draw => draw.HasSphere && draw.ModelMaterial.SphereMode == SphereMode.SubTexture),
         "use_toon" => Flag(draw => draw.UsesToon),
+        "EgColor" => Vector(draw => new Vector4(IsGroundShadow(draw) ? Vector3.Zero : Glow(draw), draw.Diffuse.W)),
+        "SpcColor" => Vector(draw => new Vector4(IsGroundShadow(draw) ? Vector3.Zero : Shine(draw), Power(draw))),
         "VertexCount" => Scalar(draw => draw.State.Model.Vertices.Length),
         "SubsetCount" => Scalar(draw => draw.State.Model.Materials.Length),
         _ => null,
     };
+
+    /// <summary>
+    /// MMD draws accessories without a shader, with a light and a material for that: recorded (probe_ld, probe_la, probe_ls, probe_lw, probe_ms, probe_mw). The directed light is
+    /// white, the ambient one has 0.3 less than the light (also below 0), and the specular colour is a tenth. A model has no directed light: its toon image does that.
+    /// </summary>
+    private static Vector3 AmbientLight(DrawState draw) => draw.Frame.Light.Color - new Vector3(draw.State.Model.IsAccessory ? 0.3f : 0);
+
+    private static Vector3 SpecularColor(DrawState draw) => draw.MaterialState.Specular * (draw.State.Model.IsAccessory ? 0.1f : 1);
+
+    /// <summary>The opacity of the panel is not in it: recorded. ASSUMED, as the recorded material had 1: that the alpha of the file is.</summary>
+    private static Vector4 AmbientColor(DrawState draw) => draw.State.Model.IsAccessory ? draw.MaterialState.Diffuse : draw.Diffuse;
+
+    /// <summary>What the light leaves everywhere, and the highlight.</summary>
+    private static Vector3 Glow(DrawState draw) => Vector3.Clamp(
+        (draw.Diffuse.AsVector3() * AmbientLight(draw)) + draw.MaterialState.Ambient, Vector3.Zero, Vector3.One);
+
+    private static Vector3 Shine(DrawState draw) => SpecularColor(draw) * draw.Frame.Light.Color;
 
     /// <summary>Where it was pressed last, whether it is down, and when it was pressed.</summary>
     private static ValueSource Button(Func<MouseState, MouseButton> which) => Vector(draw => which(draw.Mouse) is var button ? new Vector4(button.Place, button.IsDown ? 1 : 0, button.Time) : default);

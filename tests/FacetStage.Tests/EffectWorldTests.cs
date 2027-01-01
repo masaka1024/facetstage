@@ -432,7 +432,7 @@ public sealed class EffectWorldTests(GpuFixture gpu)
                 scene.Files.Write("0.fx", next.Replace("A8R8G8B8", "NOTHING"));
                 break;
             case "state":
-                scene.Files.Write("0.fx", next.Replace("pass Show {", "pass Show { FillMode = POINT;"));
+                scene.Files.Write("0.fx", next.Replace("pass Show {", "pass Show { DestBlend = BOTHSRCALPHA;"));
                 break;
             case "shader":
                 scene.Files.Write("0.fx", next.Replace("tex2D(S", "tex2D(T"));
@@ -472,7 +472,7 @@ public sealed class EffectWorldTests(GpuFixture gpu)
     [InlineData("text", "technique T { pass P {")]
     [InlineData("shader", "float4 vs(float4 p : POSITION) : POSITION { return q; } float4 ps() : COLOR0 { return 1; } technique T { pass P { VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps(); } }")]
     [InlineData("target", "texture2D A : RENDERCOLORTARGET < string Format = \"NOTHING\"; >;")]
-    [InlineData("state", "float4 vs(float4 p : POSITION) : POSITION { return p; } float4 ps() : COLOR0 { return 1; } technique T { pass P { FillMode = POINT; VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps(); } }")]
+    [InlineData("state", "float4 vs(float4 p : POSITION) : POSITION { return p; } float4 ps() : COLOR0 { return 1; } technique T { pass P { DestBlend = BOTHSRCALPHA; VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps(); } }")]
     [InlineData("missing", null)]
     public void RefusedEffect_ComesBack(string what, string? wrong)
     {
@@ -493,12 +493,14 @@ public sealed class EffectWorldTests(GpuFixture gpu)
         gpu.CheckDebugLayer();
     }
 
-    /// <summary>An effect with the name of the model and a picture count from the moment they are there.</summary>
-    [Fact]
-    public void FilesThatComeLater_AreUsed()
+    /// <summary>An effect with the name of the model, or in its name, and a picture count from the moment they are there.</summary>
+    [Theory]
+    [InlineData("a.pmx")]
+    [InlineData("model[a.fx].pmx")]
+    public void FilesThatComeLater_AreUsed(string model)
     {
         using var scene = new FxScene(gpu);
-        scene.Add("a.pmx", right: 0);
+        scene.Add(model, right: 0);
         scene.Add("b.pmx", $$"""
             {{Vs}}
             texture2D N < string ResourceName = "late.png"; >; sampler S = sampler_state { texture = <N>; };

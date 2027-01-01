@@ -200,6 +200,33 @@ public sealed class ImageLoaderTests : IDisposable
         Assert.Equal((expected, (int)bits / 4), (dds.Format, dds.Mips[0].RowPitch));
     }
 
+    /// <summary>Without rounding rows up, as in the files of effects. DirectX 12 has no such format, so it gets a fourth byte.</summary>
+    [Theory]
+    [InlineData(0xFF0000u, 0xFFu, DdsFormat.Bgra8)]
+    [InlineData(0xFFu, 0xFF0000u, DdsFormat.Rgba8)]
+    public void Dds_24Bits(uint r, uint b, DdsFormat expected)
+    {
+        var bytes = Dds(3, 2, 2, 0x40, "\0\0\0\0", (6 + 1) * 3);
+        uint[] masks = [24, r, 0xFF00, b, 0];
+        for (var i = 0; i < masks.Length; i++)
+        {
+            BitConverter.TryWriteBytes(bytes.AsSpan(88 + 4 * i), masks[i]);
+        }
+
+        for (var i = 128; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)(i - 127);
+        }
+
+        var dds = DdsLoader.Load(_folder.Write("a.dds", bytes));
+
+        Assert.Equal(expected, dds.Format);
+        Assert.Equal([(3, 2, 12), (1, 1, 4)], dds.Mips.Select(m => (m.Width, m.Height, m.RowPitch)));
+        Assert.Equal([1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255, 13, 14, 15, 255, 16, 17, 18, 255], dds.Mips[0].Data);
+        Assert.Equal([19, 20, 21, 255], dds.Mips[1].Data);
+        Assert.Throws<FormatException>(() => DdsLoader.Load(_folder.Write("b.dds", bytes[..^1])));
+    }
+
     private static byte[] Dds(uint width, uint height, uint mips, uint flags, string fourCc, int dataLength, params uint[] dx10)
     {
         var stream = new MemoryStream();

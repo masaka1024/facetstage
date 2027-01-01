@@ -20,6 +20,17 @@ FacetStageは、MikuMikuDance（MMD）の作品（PMM）を開き、編集し、
 
 できないことは、[使い方](使い方.md)の8章にあります。
 
+### 試したエフェクト
+
+本物のMMDとMMEで同じ場面を撮り、絵を見比べた物です。どれも一部の場面だけなので、ほかの使い方では違う所があるかもしれません。
+
+- ray-mmd 1.5.2
+- そぼろ氏のAutoLuminous4、ExcellentShadow2、Diffusion7、MotionBlur2、MotionBlur3、TrueCameraLX、SvSSAO、SvDOF2、XDOF、ShapeMosaic、Clone3
+
+Clone3は、配布されたままだと、試したMME 0.37では読み込めませんでした。見比べには、1行だけ変えた写しを使いました。FacetStageでは、配布されたままで使えます。
+
+エフェクトは入っていません。FacetStageで使って困ったことは、エフェクトの作者の方ではなく、このページの「Issues」へお願いします。
+
 ## 必要な物
 
 - Windows 10か11（64ビット）
@@ -83,6 +94,17 @@ FacetStage is a Windows program that opens, edits and saves MikuMikuDance (MMD) 
 - Speaks Japanese and English
 
 What it cannot do is in chapter 8 of the [guide](使い方.md) (the English part follows the Japanese one).
+
+### Effects that were tried
+
+The same scenes were recorded with the real MMD and MME, and the pictures compared. Only some scenes were, so other uses may still look different.
+
+- ray-mmd 1.5.2
+- By Sovoro: AutoLuminous4, ExcellentShadow2, Diffusion7, MotionBlur2, MotionBlur3, TrueCameraLX, SvSSAO, SvDOF2, XDOF, ShapeMosaic and Clone3
+
+MME 0.37 could not load Clone3 as it is published, so a copy with one line changed was compared. FacetStage takes it as it is published.
+
+No effects are included. If one gives trouble in FacetStage, please write under "Issues" here and do not ask the author of the effect.
 
 ## What you need
 

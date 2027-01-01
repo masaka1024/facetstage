@@ -553,6 +553,13 @@ public sealed class CommandContext
         TransitionForDraw(_use);
         BindTargets();
 
+        // DX12 fills no triangle with points, but draws their corners. A corner that several triangles have is drawn several times, as in D3D9; which side of a triangle
+        // is seen does not count, though. The effects known to draw points want both sides.
+        if (_states.FillMode == D3D9Fill.Point && topology is (PrimitiveTopology.TriangleList or PrimitiveTopology.TriangleStrip))
+        {
+            topology = PrimitiveTopology.PointList;
+        }
+
         var kind = topology switch
         {
             PrimitiveTopology.TriangleList or PrimitiveTopology.TriangleStrip => PrimitiveTopologyType.Triangle,

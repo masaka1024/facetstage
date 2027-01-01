@@ -22,7 +22,6 @@ float SpecularPower : SPECULARPOWER < string Object = "Geometry"; >;
 float3 ToonColor : TOONCOLOR;
 float4 EdgeColor : EDGECOLOR;
 float4 GroundShadowColor : GROUNDSHADOWCOLOR;
-float3 LightDiffuse : DIFFUSE < string Object = "Light"; >;
 float3 LightAmbient : AMBIENT < string Object = "Light"; >;
 float3 LightSpecular : SPECULAR < string Object = "Light"; >;
 
@@ -86,12 +85,11 @@ struct ObjectOutput {
 
 // アクセサリの光。MMDはアクセサリをシェーダーなしで（D3D9の固定機能で）描くので、頂点ごとに計算して0〜1に収める。
 // 値は check_stage_ss0 の基準画像から測った（光の色が 0.7, 0.6, 0.5 のとき、環境の光は 0.4, 0.3, 0.2。向きで変わる光は光の色によらず 1）。
-static const float AccessoryAmbient = -0.3;  // 光の色に足すと、環境の光になる
-static const float AccessorySpecular = 0.1;
+// 環境の光（光の色より0.3少ない）と鏡面の色（10分の1）は、アクセサリの分をもう引いた値で届く（SemanticBinder）。
 
 // アクセサリの、向きによらない光。MMDの「地面影の明るさ」は、環境の光と材質の光る色にもかかる（look_ground_half: 0.5で、影の中は 98→49、光の中は 158→109）。
 // 記録があるのは、地面影を出し、アクセサリの影も入れて、0.5にしたときだけ。掛け算であること、地面影を消したときや影を入れないアクセサリでも同じであることは、推測。
-float3 AccessoryShade() { return (MaterialAmbient * (LightAmbient + AccessoryAmbient) + MaterialEmissive) * GroundShadowStrength; }
+float3 AccessoryShade() { return (MaterialAmbient * LightAmbient + MaterialEmissive) * GroundShadowStrength; }
 
 float3 SpecularLight(float3 normal, float3 toCamera) {
     float3 halfway = normalize(normalize(toCamera) - LightDirection);
@@ -109,7 +107,7 @@ ObjectOutput ObjectVS(float4 position : POSITION, float3 normal : NORMAL, float2
     output.LightPosition = mul(position, LightWorldViewProjMatrix);
     float facing = dot(output.Normal, -LightDirection);
     output.Light = saturate(use_toon ? MaterialAmbient * LightAmbient + MaterialEmissive : AccessoryShade() + MaterialAmbient * saturate(facing));
-    output.Specular = facing > 0 ? saturate(SpecularLight(output.Normal, output.ToCamera) * LightSpecular * (use_toon ? 1 : AccessorySpecular)) : 0;
+    output.Specular = facing > 0 ? saturate(SpecularLight(output.Normal, output.ToCamera) * LightSpecular) : 0;
     output.ToonUv = float2(0, 0.5 - facing * 0.5);
     output.Shade = use_toon ? output.Light : saturate(AccessoryShade());
     return output;
@@ -148,7 +146,7 @@ float4 ObjectWithShadowPS(ObjectOutput input, uniform bool useTexture, uniform b
     input.Normal = normalize(input.Normal);
     float4 color = WithTextures(input, input.Light, useTexture, useSphere);
     float4 shade = float4(use_toon ? color.rgb * ToonColor : WithTextures(input, input.Shade, useTexture, useSphere).rgb, color.a);
-    color.rgb += SpecularLight(input.Normal, input.ToCamera) * LightSpecular * (use_toon ? 1 : AccessorySpecular);
+    color.rgb += SpecularLight(input.Normal, input.ToCamera) * LightSpecular;
 
     float3 place = input.LightPosition.xyz / input.LightPosition.w;
     float2 uv = place.xy * float2(0.5, -0.5) + 0.5;

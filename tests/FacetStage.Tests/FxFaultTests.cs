@@ -33,7 +33,7 @@ public sealed class FxFaultTests(GpuFixture gpu)
         { "unknown format", "texture2D A : RENDERCOLORTARGET < string Format = \"NOTHING\"; >;" + Good },
         { "after good ones", "texture2D A : RENDERCOLORTARGET; texture2D B : RENDERDEPTHSTENCILTARGET; texture2D C : OFFSCREENRENDERTARGET; texture2D D : RENDERCOLORTARGET < string Format = \"NOTHING\"; >;" + Good },
         { "shared", "shared texture2D A : RENDERCOLORTARGET < string Format = \"NOTHING\"; >;" + Good },
-        { "fill mode", Scripted("", "", "FillMode = POINT;") },
+        { "blend factor", Scripted("", "", "DestBlend = BOTHSRCALPHA;") },
     };
 
     [Theory]

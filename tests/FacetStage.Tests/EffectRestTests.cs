@@ -732,6 +732,137 @@ public sealed class EffectRestTests(GpuFixture gpu)
         gpu.CheckDebugLayer();
     }
 
+    /// <summary>What MMD gives to its own shader by these names, and effects read because of the material morphs. The last number of the second one is the power.</summary>
+    [Theory]
+    [InlineData("a.pmx", "EgColor", "0.45, 0.6, 1, 0.5")]
+    [InlineData("a.x", "EgColor", "0.42, 0.54, 1, 0.5")]
+    [InlineData("a.pmx", "SpcColor", "0.05, 0.1, 0.4, 120")]
+    [InlineData("a.x", "SpcColor", "0.005, 0.01, 0.04, 120")]
+    public void Colors_ByNameAlone(string file, string name, string expected)
+    {
+        using var scene = new FxScene(gpu) { LightColor = new Vector3(0.5f, 0.5f, 1) };
+        scene.Add(file, $"{Vs}float4 {name};\nfloat4 ps() : COLOR0 {{ return all(abs({name} - float4({expected})) < 0.001) ? 1 : float4(1, 0, 0, 1); }}\n{Techniques("ps()")}").Materials[0] = new MaterialState
+        {
+            Diffuse = new Vector4(0.1f, 0.2f, 0.9f, 0.5f), Ambient = new Vector3(0.4f, 0.5f, 0.6f), Specular = new Vector3(0.1f, 0.2f, 0.4f), SpecularPower = 120,
+        };
+        scene.Render();
+        Assert.NotEqual("255 0 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>
+    /// Recorded (probe_ld, probe_la, probe_ls, probe_ms, probe_lw, probe_mw): MMD gives a model no diffuse light and an accessory a white one; the ambient light of an accessory
+    /// has 0.3 less, also below 0. An accessory has a tenth of its specular colour, and its ambient colour does not know the opacity of the panel.
+    /// </summary>
+    [Theory]
+    [InlineData("a.pmx", "DIFFUSE", "Light", "0, 0, 0, 1")]
+    [InlineData("a.x", "DIFFUSE", "Light", "1, 1, 1, 1")]
+    [InlineData("a.pmx", "AMBIENT", "Light", "0.5, 0.25, 1, 1")]
+    [InlineData("a.x", "AMBIENT", "Light", "0.2, -0.05, 0.7, 1")]
+    [InlineData("a.pmx", "SPECULAR", "Light", "0.5, 0.25, 1, 1")]
+    [InlineData("a.x", "SPECULAR", "Light", "0.5, 0.25, 1, 1")]
+    [InlineData("a.pmx", "SPECULAR", "Geometry", "0.1, 0.2, 0.4, 0")]
+    [InlineData("a.x", "SPECULAR", "Geometry", "0.01, 0.02, 0.04, 1")]
+    [InlineData("a.pmx", "AMBIENT", "Geometry", "0.1, 0.2, 0.9, 0.8")]
+    [InlineData("a.x", "AMBIENT", "Geometry", "0.1, 0.2, 0.9, 0.8")]
+    [InlineData("a.x", "DIFFUSE", "Geometry", "0.1, 0.2, 0.9, 0.4")]
+    public void Colors_OfLightAndMaterial(string file, string semantic, string of, string expected)
+    {
+        using var scene = new FxScene(gpu) { LightColor = new Vector3(0.5f, 0.25f, 1) };
+        var thing = scene.Add(file, $$"""
+            {{Vs}}float4 X : {{semantic}} < string Object = "{{of}}"; >;
+            float4 ps() : COLOR0 { return all(abs(X - float4({{expected}})) < 0.001) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
+            {{Techniques("ps()").Replace("pass P {", "pass P { AlphaBlendEnable = FALSE;")}}
+            """);
+        thing.Materials[0] = new MaterialState { Diffuse = new Vector4(0.1f, 0.2f, 0.9f, 0.8f), Ambient = new Vector3(0.4f, 0.5f, 0.6f), Specular = new Vector3(0.1f, 0.2f, 0.4f), SpecularPower = 5 };
+        if (file == "a.x")
+        {
+            thing.Panel = new AccessoryValues(true, default, default, 1, 0.5f, false, default, Matrix4x4.Identity);
+        }
+
+        scene.Render();
+        Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>
+    /// A pass the script never names is never drawn, so it may be one that no compiler takes: the "Clone" effects divide by a size that is 0 as long as their
+    /// other way to draw is switched off. Without a script every pass is drawn.
+    /// </summary>
+    [Theory]
+    [InlineData("string Script = \"Pass=Used;\";", "0 255 0")]
+    [InlineData("string Script = \"Pass=used;\";", "0 255 0")]
+    [InlineData("string Script = \"Pass=Used; Pass=Broken;\";", null)]
+    [InlineData("string Script = \"Pass=Used; Pass=broken;\";", null)]
+    [InlineData("", null)]
+    public void Pass_ThatIsNeverDrawn_MayBeBroken(string script, string? expected)
+    {
+        using var scene = new FxScene(gpu);
+        scene.Add("a.pmx", $$"""
+            {{Vs}}static float2 Endless = float2(0.5, 0.5) / 0;
+            float4 good() : COLOR0 { return float4(0, 1, 0, 1); }
+            float4 bad(float2 t : TEXCOORD0) : COLOR0 { return float4(t + Endless, 0, 1); }
+            technique T < string MMDPass = "object"; {{script}} > { pass Used { {{Pass("good()")}} } pass Broken { {{Pass("bad()")}} } }
+            """);
+        scene.Render();
+        var color = MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame())));
+        if (expected is null)
+        {
+            Assert.NotEqual("0 255 0", color);
+            Assert.Contains(scene.Renderer.Warnings, warning => warning.Contains("X4579"));
+        }
+        else
+        {
+            Assert.Equal(expected, color);
+            Assert.Empty(scene.Renderer.Warnings);
+        }
+
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>MMD draws the ground shadow with a material of its own, whatever the model has: with the light it gives the usual shadow in effects that calculate as full.fx does.</summary>
+    [Theory]
+    [InlineData("float4 X : DIFFUSE < string Object = \"Geometry\"; >;", "0, 0, 0, 0.5")]
+    [InlineData("float4 X : AMBIENT < string Object = \"Geometry\"; >;", "1, 1, 1, 1")]
+    [InlineData("float4 X : EMISSIVE < string Object = \"Geometry\"; >;", "0, 0, 0, 0")]
+    [InlineData("float4 X : SPECULAR < string Object = \"Geometry\"; >;", "0, 0, 0, 1")]
+    [InlineData("float4 EgColor; static float4 X = float4(EgColor.rgb, 0);", "0, 0, 0, 0")]
+    [InlineData("float4 SpcColor; static float4 X = float4(SpcColor.rgb, 0);", "0, 0, 0, 0")]
+    public void GroundShadow_HasItsOwnMaterial(string declaration, string expected)
+    {
+        using var scene = new FxScene(gpu) { GroundShadow = true };
+        scene.Add("a.pmx", $$"""
+            {{Vs}}{{declaration}}
+            float4 ps() : COLOR0 { return all(abs(X - float4({{expected}})) < 0.001) ? float4(0, 1, 0, 1) : float4(1, 0, 0, 1); }
+            technique T < string MMDPass = "object"; > { }
+            technique S < string MMDPass = "shadow"; > { pass P { AlphaBlendEnable = FALSE; CullMode = NONE; {{Pass("ps()")}} } }
+            """, change: model => model.Materials[0].Flags |= MaterialFlags.GroundShadow).Materials[0] = new MaterialState
+        {
+            Diffuse = new Vector4(0.1f, 0.2f, 0.9f, 0.75f), Ambient = new Vector3(0.4f, 0.5f, 0.6f), Specular = new Vector3(0.1f, 0.2f, 0.4f), SpecularPower = 120,
+        };
+        scene.Render();
+        Assert.Equal("0 255 0", MiddleOf(gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()))));
+        gpu.CheckDebugLayer();
+    }
+
+    /// <summary>Only the corners of the triangles, one pixel each: effects write what belongs to a vertex into a texture that way.</summary>
+    [Fact]
+    public void FillMode_Point()
+    {
+        using var scene = new FxScene(gpu);
+        scene.Add("a.pmx", $$"""
+            float4 vs(float4 p : POSITION) : POSITION { return float4(p.xy / 2, p.zw); }
+            float4 ps() : COLOR0 { return float4(1, 0, 0, 1); }
+            technique T { pass P { FillMode = POINT; CullMode = NONE; {{Pass("ps()")}} } }
+            """);
+        scene.Render();
+        Assert.Empty(scene.Renderer.Warnings);
+        var image = gpu.Gpu.ReadImage(scene.Renderer.Render(scene.Frame()));
+        var red = Enumerable.Range(0, image.Width * image.Height).Where(i => image.Rgba[i * 4] == 255 && image.Rgba[(i * 4) + 1] == 0);
+        Assert.Equal([(8, 4), (24, 4), (8, 12), (24, 12)], red.Select(i => (i % image.Width, i / image.Width)));
+        gpu.CheckDebugLayer();
+    }
+
     // ---- the whole reference
 
     /// <summary>The names under the marks of the reference, each with a declaration as it asks for.</summary>

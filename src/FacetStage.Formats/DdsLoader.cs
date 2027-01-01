@@ -55,6 +55,12 @@ public static class DdsLoader
             throw new FormatException($"大きさ {width}x{height} は扱えません。");
         }
 
+        // Three colours (0x40), no fourCC (0x4) and no luminance (0x20000). DirectX 12 has no format with three bytes.
+        if ((Field(80) & 0x20044) == 0x40 && Field(88) == 24 && Field(96) == 0xFF00 && (Field(92), Field(100)) is (0xFF0000, 0xFF) or (0xFF, 0xFF0000))
+        {
+            data = WithFourthByte(data);
+        }
+
         var isCube = (Field(112) & CubeFlag) != 0;
         var isVolume = (Field(112) & VolumeFlag) != 0;
         if (isCube && (Field(112) & AllSides) != AllSides)
@@ -196,6 +202,29 @@ public static class DdsLoader
 
             start += size * layers;
         }
+    }
+
+    /// <summary>The same file with 32 bits for each pixel instead of 24, all of them opaque.</summary>
+    private static byte[] WithFourthByte(byte[] data)
+    {
+        var count = (data.Length - HeaderSize) / 3;
+        if (count > (Array.MaxLength - HeaderSize) / 4)
+        {
+            throw new FormatException("ファイルが大きすぎます。");
+        }
+
+        var result = new byte[HeaderSize + (count * 4)];
+        data.AsSpan(0, HeaderSize).CopyTo(result);
+        result[80] |= 0x1;
+        result[88] = 32;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(104), 0xFF000000);
+        for (var i = 0; i < count; i++)
+        {
+            data.AsSpan(HeaderSize + (i * 3), 3).CopyTo(result.AsSpan(HeaderSize + (i * 4)));
+            result[HeaderSize + (i * 4) + 3] = 0xFF;
+        }
+
+        return result;
     }
 
     private static DdsFormat MaskFormat(uint flags, uint bits, uint r, uint g, uint b, uint a)

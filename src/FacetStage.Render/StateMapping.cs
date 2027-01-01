@@ -45,7 +45,7 @@ internal static class StateMapping
     {
         FillMode = states.FillMode switch
         {
-            D3D9Fill.Solid => FillMode.Solid,
+            D3D9Fill.Solid or D3D9Fill.Point => FillMode.Solid, // Points are drawn as such, see CommandContext.
             D3D9Fill.Wireframe => FillMode.Wireframe,
             _ => throw Unsupported("FILLMODE", states.FillMode),
         },

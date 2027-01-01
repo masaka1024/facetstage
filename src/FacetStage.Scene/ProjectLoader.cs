@@ -340,8 +340,7 @@ internal sealed class ProjectLoader(string name, string? effects, AssetLocator l
             return new EffectsBeside(null, [], null);
         }
 
-        var (emd, fx) = (Path.ChangeExtension(file, ".emd"), Path.ChangeExtension(file, ".fx"));
-        fx = File.Exists(fx) ? fx : null;
+        var (emd, fx) = (Path.ChangeExtension(file, ".emd"), NamedEffect.Find(file));
         var info = new FileInfo(emd);
         if (!info.Exists)
         {

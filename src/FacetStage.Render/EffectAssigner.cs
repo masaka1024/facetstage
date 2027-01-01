@@ -33,18 +33,15 @@ internal static class EffectAssigner
             : null;
     }
 
-    /// <summary>The file that <see cref="MainDefault"/> looks for, whether or not it is there; null for an object that comes from no file.</summary>
-    public static string? SameNameFile(ObjectState state) => state.File.Length == 0 ? null : Path.ChangeExtension(state.File, ".fx");
-
     /// <summary>
-    /// Like MME, an effect with the name of the model next to it is used without being asked for, unless there is an .emd: that counts instead, see <see cref="ObjectState.OwnEffects"/>. An object
+    /// Like MME, an effect with the name of the model next to it, or in its name (<see cref="NamedEffect"/>), is used without being asked for, unless there is an .emd: that counts instead, see <see cref="ObjectState.OwnEffects"/>. An object
     /// with neither gets the "Default" of the project.
     /// </summary>
     /// <param name="isInUse">Says of a file that it need not be there any more.</param>
     public static Choice MainDefault(ObjectState state, Func<string, bool>? isInUse = null)
     {
-        var file = state.OwnEffects is null ? SameNameFile(state) : null;
-        return new Choice(File.Exists(file) || (file is not null && isInUse?.Invoke(file) == true) ? file : state.DefaultEffect);
+        var file = state.OwnEffects is null ? Array.Find(NamedEffect.Places(state.File), file => File.Exists(file) || isInUse?.Invoke(file) == true) : null;
+        return new Choice(file ?? state.DefaultEffect);
     }
 
     /// <summary>

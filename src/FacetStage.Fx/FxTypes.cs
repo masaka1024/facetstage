@@ -64,6 +64,35 @@ internal sealed record FxStruct(string Name, int Depth, long Members, long? Numb
 /// <summary>"compile vs_3_0 Name(arguments)" with its place. A call that cannot be used has a problem instead.</summary>
 internal sealed record ShaderCall(string Profile, string Entry, string[] Arguments, int File, int Line, string? Problem = null);
 
+/// <summary>What stands between the braces of a pass or of a stateblock_state.</summary>
+internal sealed class PassStates
+{
+    /// <summary>Null when it is not mentioned; with a call of null for NULL.</summary>
+    public ShaderSetting? Vertex { get; set; }
+
+    /// <inheritdoc cref="Vertex"/>
+    public ShaderSetting? Pixel { get; set; }
+
+    /// <summary>Each state once.</summary>
+    public List<RenderStateSetting> Settings { get; } = [];
+
+    public void Set(RenderStateSetting setting)
+    {
+        Settings.RemoveAll(other => other.Name == setting.Name);
+        Settings.Add(setting);
+    }
+
+    /// <summary>As if all that is in the other one were written here.</summary>
+    public void Set(PassStates block)
+    {
+        Vertex = block.Vertex ?? Vertex;
+        Pixel = block.Pixel ?? Pixel;
+        block.Settings.ForEach(Set);
+    }
+}
+
+internal sealed record ShaderSetting(ShaderCall? Call);
+
 /// <summary>What the parser knows beyond the public model.</summary>
 internal sealed class FxSymbols
 {
@@ -105,6 +134,9 @@ internal sealed class FxSymbols
     }
 
     public Dictionary<string, ShaderCall?> ShaderVariables { get; } = [];
+
+    /// <summary>The variables of the type stateblock.</summary>
+    public Dictionary<string, PassStates> StateBlocks { get; } = [];
 
     /// <summary>Parts of the source that only mean something to the effect framework.</summary>
     public List<(int Start, int End)> EffectOnly { get; } = [];

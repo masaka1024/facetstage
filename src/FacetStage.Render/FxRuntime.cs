@@ -655,26 +655,13 @@ internal sealed class FxRuntime(Gpu gpu, FrameMeshes meshes, EffectInstance stan
 
         private PreparedPass? FindPass(string name)
         {
-            var result = Find(StringComparison.Ordinal) ?? Find(StringComparison.OrdinalIgnoreCase);
+            var result = PreparedTechnique.Find(_technique.Passes, static pass => pass.Pass.Name, name);
             if (result is null)
             {
                 _instance.Program.Warn($"スクリプトのパス「{name}」がありません。その命令を無視します。");
             }
 
             return result;
-
-            PreparedPass? Find(StringComparison comparison)
-            {
-                foreach (var pass in _technique.Passes)
-                {
-                    if (pass.Pass.Name.Equals(name, comparison))
-                    {
-                        return pass;
-                    }
-                }
-
-                return null;
-            }
         }
 
         /// <summary>What a parameter does not have is 0.</summary>

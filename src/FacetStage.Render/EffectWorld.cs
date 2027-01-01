@@ -443,7 +443,7 @@ internal sealed class EffectWorld : IDisposable
         _watch.Set(
             [
                 .. _programs.Values.SelectMany(loaded => loaded.Files), .. _entries.SelectMany(entry => entry.Used),
-                .. _entries.Select(entry => EffectAssigner.SameNameFile(entry.State)).OfType<string>(), .. _textures.Bad,
+                .. _entries.SelectMany(entry => NamedEffect.Places(entry.State.File)), .. _textures.Bad,
             ],
             since, _textures.OfEffects);
         foreach (var file in _again)
