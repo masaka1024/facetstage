@@ -284,11 +284,16 @@ internal sealed class EffectProgram : IDisposable
 
     /// <summary>
     /// The value of a parameter outside of shaders: for scripts and render states. Gives how many of the numbers it has set, 0 when
-    /// there is no such parameter.
+    /// there is no such parameter. As in D3DX, "name[1]" is an element of an array; what has a semantic has none here.
     /// </summary>
     /// <param name="numbers">Room for <see cref="SemanticBinder.MaxNumbers"/>; a parameter with more of them is cut.</param>
     public int Value(string name, DrawState draw, Span<float> numbers)
     {
+        if (name.EndsWith(']'))
+        {
+            return Element(name, numbers);
+        }
+
         if (FindParam(name) is not { } parameter)
         {
             return 0;
@@ -309,6 +314,28 @@ internal sealed class EffectProgram : IDisposable
         {
             known = SemanticBinder.Numbers(parameter.Default, Math.Max(parameter.Rows * parameter.Columns, 1));
             _values.Add(parameter.Name, known = known[..Math.Min(known.Length, SemanticBinder.MaxNumbers)]);
+        }
+
+        known.CopyTo(numbers);
+        return known.Length;
+    }
+
+    private int Element(string name, Span<float> numbers)
+    {
+        if (!_values.TryGetValue(name, out var known))
+        {
+            known = [];
+            var open = name.IndexOf('[');
+            if (open > 0 && int.TryParse(name.AsSpan(open + 1, name.Length - open - 2), out var index)
+                && FindParam(name[..open].Trim()) is { } parameter && index >= 0 && index < parameter.Elements && !_sources.ContainsKey(parameter.Name))
+            {
+                var size = Math.Max(parameter.Rows * parameter.Columns, 1);
+                var all = SemanticBinder.Numbers(parameter.Default, size * parameter.Elements);
+                known = all[Math.Min(index * size, all.Length)..Math.Min((index + 1) * size, all.Length)];
+                known = known[..Math.Min(known.Length, SemanticBinder.MaxNumbers)];
+            }
+
+            _values.Add(name, known);
         }
 
         known.CopyTo(numbers);

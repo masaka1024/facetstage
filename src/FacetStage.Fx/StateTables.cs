@@ -114,6 +114,8 @@ internal static class SamplerStateTable
         Choice<D3D9Filter>("MAGFILTER", (states, value) => states with { MagFilter = value }),
         Choice<D3D9Filter>("MINFILTER", (states, value) => states with { MinFilter = value }),
         Choice<D3D9Filter>("MIPFILTER", (states, value) => states with { MipFilter = value }),
+        // Not a state of Direct3D 9: the effect compiler makes the three above of it.
+        Choice<D3D9Filter>("FILTER", (states, value) => states with { MagFilter = value, MinFilter = value, MipFilter = value }),
         One("MIPMAPLODBIAS", (states, value) => states with { MipMapLodBias = (float)value }),
         One("MAXMIPLEVEL", (states, value) => states with { MaxMipLevel = (int)value }),
         One("MAXANISOTROPY", (states, value) => states with { MaxAnisotropy = (int)value }),

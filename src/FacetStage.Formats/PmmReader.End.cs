@@ -10,6 +10,8 @@ public static partial class PmmReader
         /// <summary>What every model has in the projects that MMD 9.32 saved.</summary>
         private const int UsualRange = 3;
 
+        private static ImmutableArray<(int Model, int Range)> UsualRanges(PmmDocument document) => [.. document.Models.Select(m => (m.Number, UsualRange))];
+
         private PmmDocument ReadNewEnd(PmmDocument document, PmmCameraNow cameraNow, PmmKeyTable<PmmCameraKey> camera)
         {
             _r.Section("重力");
@@ -28,7 +30,11 @@ public static partial class PmmReader
             AddUnknown(PmmUnknown.Matrix, PmmUnknown.MatrixSize);
             AddUnknown(PmmUnknown.Flags, PmmUnknown.FlagsSize);
             settings = settings with { HasPhysicsFloor = Flag(), FramePosition = _r.I32() };
-            settings = settings with { Ranges = Flag() ? Many(document.Models.Length, 5, () => ((int)_r.U8(), _r.I32())) : null };
+            settings = settings with
+            {
+                Ranges = !Has(1) ? UsualRanges(document)
+                    : Flag() ? Many(document.Models.Length, 5, () => ((int)_r.U8(), _r.I32())) : null,
+            };
             return document with { Settings = settings, CameraNow = cameraNow };
         }
 
@@ -39,7 +45,7 @@ public static partial class PmmReader
         private PmmDocument ReadOldEnd(PmmDocument document, PmmCameraNow cameraNow, PmmKeyTable<PmmCameraKey> camera)
         {
             _r.Section("最後の設定");
-            document = document with { Settings = document.Settings with { Ranges = [.. document.Models.Select(m => (m.Number, UsualRange))] } };
+            document = document with { Settings = document.Settings with { Ranges = UsualRanges(document) } };
             var models = document.Models.Length;
             var accessories = document.Accessories;
             Unexplained("モデルごとの旗", models);

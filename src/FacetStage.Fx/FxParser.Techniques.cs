@@ -316,12 +316,7 @@ internal sealed partial class FxParser
                     break;
                 }
 
-                if (!_reader.AcceptWord("sampler_state"))
-                {
-                    throw _reader.Unexpected("「sampler_state」");
-                }
-
-                blocks.Add(ReadSamplerStates());
+                blocks.Add(_reader.AcceptWord("sampler_state") ? ReadSamplerStates() : ReadOtherSampler());
             }
             while (list && _reader.Accept(','));
 
@@ -350,10 +345,29 @@ internal sealed partial class FxParser
                 Texture = block?.Texture,
                 States = block?.States ?? SamplerStates.Default,
                 Said = block?.Said ?? SamplerParts.None,
-                HasStates = block is not null,
-                Register = register < 0 ? -1 : register + i,
+                HasStates = block?.HasStates ?? false,
+                Register = register < 0 ? block?.Register ?? -1 : register + i,
             });
         }
+    }
+
+    /// <summary>"static sampler X = S" and "= S[1]": only another name, for which the shader compiler finds the sampler itself.</summary>
+    private FxSampler ReadOtherSampler()
+    {
+        var place = _reader.Current;
+        if (place.Kind != TokenKind.Word)
+        {
+            throw _reader.Unexpected("「sampler_state」");
+        }
+
+        var name = _reader.Next().Text;
+        if (_reader.Accept('['))
+        {
+            name += $"[{Text(_reader.Until(']'))}]";
+            _reader.Expect(']');
+        }
+
+        return Samplers.Find(sampler => sampler.Name == name) ?? throw _reader.Fail(place, $"サンプラー「{name}」がありません。");
     }
 
     /// <summary>The braces and what is in them. The name is added later.</summary>

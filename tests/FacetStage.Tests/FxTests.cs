@@ -155,6 +155,58 @@ public class FxTests
         Assert.Contains("Unknown", Assert.Single(effect.Warnings));
     }
 
+    /// <summary>The effect compiler makes three states of it, in the order in which they are written.</summary>
+    [Fact]
+    public void Parse_Filter_SetsAllThree()
+    {
+        using var files = new FxFiles();
+        var effect = files.Load("""
+            sampler A = sampler_state { Filter = LINEAR; };
+            sampler B = sampler_state { MinFilter = POINT; FILTER = ANISOTROPIC; MipFilter = NONE; };
+            sampler C = sampler_state { filter = Nonsense; };
+            """);
+        const SamplerParts all = SamplerParts.MinFilter | SamplerParts.MagFilter | SamplerParts.MipFilter;
+        Assert.Equal(new SamplerStates { MinFilter = D3D9Filter.Linear, MagFilter = D3D9Filter.Linear, MipFilter = D3D9Filter.Linear }, effect.Samplers[0].States);
+        Assert.Equal(new SamplerStates { MinFilter = D3D9Filter.Anisotropic, MagFilter = D3D9Filter.Anisotropic, MipFilter = D3D9Filter.None }, effect.Samplers[1].States);
+        Assert.Equal([all, all, SamplerParts.None], effect.Samplers.Select(sampler => sampler.Said));
+        Assert.Contains("Nonsense", Assert.Single(effect.Warnings));
+    }
+
+    /// <summary>Other names for samplers, as sdPBR has them. The compiler finds the sampler behind the name.</summary>
+    [Theory]
+    [InlineData("static sampler X = B;", "tex2D(X, t)", "U")]
+    [InlineData("shared static sampler2D X = B;", "tex2D(X, t)", "U")]
+    [InlineData("static sampler Y = B; static sampler X = Y;", "tex2D(X, t)", "U")]
+    [InlineData("static sampler X[2] = { A, B };", "tex2D(X[1], t)", "U")]
+    [InlineData("static sampler X[] = { A, B, };", "tex2D(X[0], t) + tex2D(X[1], t)", "T U")]
+    [InlineData("static sampler X[2] = { A, B }; static sampler Y = X[1];", "tex2D(Y, t)", "U")]
+    public void OtherName_OfSampler(string declaration, string read, string textures)
+    {
+        using var files = new FxFiles();
+        var pair = files.Compile($$"""
+            texture2D T; texture2D U;
+            sampler A = sampler_state { texture = <T>; MinFilter = LINEAR; };
+            sampler B = sampler_state { texture = <U>; MinFilter = LINEAR; };
+            {{declaration}}
+            float4 vs(float4 p : POSITION, inout float2 t : TEXCOORD0) : POSITION { return p; }
+            float4 ps(float2 t : TEXCOORD0) : COLOR { return {{read}}; }
+            technique Q { pass P { VertexShader = compile vs_3_0 vs(); PixelShader = compile ps_3_0 ps(); } }
+            """);
+        Assert.Equal(textures, string.Join(' ', pair.Textures.Select(slot => slot.Texture).Order()));
+        Assert.All(pair.Textures, slot => Assert.Equal(D3D9Filter.Linear, slot.States.MinFilter));
+    }
+
+    [Theory]
+    [InlineData("static sampler X = Nothing;", "Nothing")]
+    [InlineData("static sampler X[2] = { A, X };", "「X」")]
+    [InlineData("sampler C[2]; static sampler X = C[2];", "C[2]")]
+    [InlineData("static sampler X = A[0];", "A[0]")]
+    public void OtherName_OfNoSampler_IsRefused(string declaration, string name)
+    {
+        using var files = new FxFiles();
+        Assert.Contains(name, Assert.Throws<FxException>(() => files.Load("sampler A;\n" + declaration)).Message);
+    }
+
     [Fact]
     public void Parse_RenderStates()
     {

@@ -53,4 +53,5 @@ public sealed record SamplerStates
 public enum SamplerParts
 {
     None = 0, AddressU = 1, AddressV = 2, AddressW = 4, BorderColor = 8, MagFilter = 16, MinFilter = 32, MipFilter = 64, MipMapLodBias = 128, MaxMipLevel = 256, MaxAnisotropy = 512, SrgbTexture = 1024,
+    Filter = MagFilter | MinFilter | MipFilter,
 }

@@ -57,6 +57,27 @@ public sealed class PmmTests
         Assert.Equal((0, 60f, true, true), (scene.Settings.PhysicsMode, scene.Settings.FrameRate, scene.Settings.HasPhysicsFloor, scene.Settings.IsGroundShadowTransparent));
     }
 
+    /// <summary>Some versions of MMD before 9.32 wrote no frame ranges: the file ends where 9.32 says whether they follow.</summary>
+    [Fact]
+    public void Pmm_WithoutRanges_IsRead()
+    {
+        foreach (var path in NewFiles().Take(5))
+        {
+            var file = File.ReadAllBytes(path);
+            var whole = PmmFiles.Read(file);
+            var size = 1 + (whole.Settings.Ranges is { } ranges ? 5 * ranges.Length : 0);
+
+            var older = PmmFiles.Read(file[..^size]);
+
+            Assert.Contains("古い版のMMD", Assert.Single(older.Notes));
+            Assert.Equal(whole.Warnings, older.Warnings);
+            Assert.Equal(whole.Models.Select(m => (m.Number, 3)), older.Settings.Ranges!);
+            Assert.Equal(whole.Settings with { Ranges = null }, older.Settings with { Ranges = null, TimelineState = whole.Settings.TimelineState });
+            Assert.Equal(whole.CameraNow, older.CameraNow);
+            Assert.Throws<FormatException>(() => PmmFiles.Read(file[..^(size + 1)]));
+        }
+    }
+
     private static (bool, bool, bool, int, int) PlayPanel(PmmDocument document)
     {
         var settings = document.Settings;

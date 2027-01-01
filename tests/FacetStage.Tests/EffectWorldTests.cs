@@ -629,6 +629,9 @@ public sealed class EffectWorldTests(GpuFixture gpu)
     [InlineData("LoopByCount=Three; LoopGetIndex=Index; Pass=I; LoopEnd=;", 3, null)]
     [InlineData("LoopByCount=Three; LoopGetIndex=Index; LoopByCount=Two; Pass=I; LoopEnd=; LoopEnd=;", 6, null)]
     [InlineData("LoopByCount=Three; LoopGetIndex=Index; LoopByCount=Index; Pass=P; LoopEnd=; LoopEnd=;", 3, null)]
+    [InlineData("LoopByCount=Counts[0]; Pass=P; LoopEnd=; LoopByCount=Counts[2]; Pass=P; LoopEnd=;", 9, null)]
+    [InlineData("LoopByCount=Counts[3]; Pass=P; LoopEnd=;", 0, "Counts[3]")]
+    [InlineData("LoopByCount=Three[0]; Pass=P; LoopEnd=;", 0, "Three[0]")]
     [InlineData("LoopByCount=Most; Pass=P; LoopEnd=;", 1024, null)]
     [InlineData("LoopByCount=TooMany; Pass=P; LoopEnd=;", 1024, "1024")]
     [InlineData("LoopByCount=Three; RenderColorTarget0=Sum; Pass=P;", 3, null)]
@@ -640,7 +643,7 @@ public sealed class EffectWorldTests(GpuFixture gpu)
         using var scene = new FxScene(gpu);
         scene.Add("a.pmx", $$"""
             {{Vs}}
-            int Three = 3; int Two = 2; int Zero = 0; int Negative = -3; int Most = 1024; int TooMany = 1025; float Fraction = 2.9; bool Yes = true; bool No = false;
+            int Counts[] = { 2, 4, 7 }; int Three = 3; int Two = 2; int Zero = 0; int Negative = -3; int Most = 1024; int TooMany = 1025; float Fraction = 2.9; bool Yes = true; bool No = false;
             float Index = 100;
             float4 Black = 0;
             texture2D Sum : RENDERCOLORTARGET < string Format = "A32B32G32R32F"; int Width = 1; int Height = 1; >;
